@@ -144,10 +144,8 @@ export default function YearlyTrendsView({ charges, loading, expenses = [], expe
         <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Full dataset — all time</span>
       </div>
 
-      {yearlyData.map((d) => <YearRow key={d.year} data={d} showExpenses={showExpenses} />)}
-
       {hasMultiple && (
-        <div className="charts-grid" style={{ marginTop: 8 }}>
+        <div className="charts-grid" style={{ marginBottom: 28 }}>
           <div className="chart-card">
             <div className="chart-card-header"><div className="chart-card-title">Price per 100 km <span className="chart-card-unit">€</span></div></div>
             <div className="chart-canvas-wrap">
@@ -194,6 +192,8 @@ export default function YearlyTrendsView({ charges, loading, expenses = [], expe
           </div>
         </div>
       )}
+
+      {yearlyData.map((d) => <YearRow key={d.year} data={d} showExpenses={showExpenses} />)}
     </div>
   );
 }

@@ -281,18 +281,18 @@ export default function App() {
                 )))}
                 <div className="dropdown-sep" />
                 <div className="dropdown-item" onClick={() => { setEditCar(null); setShowCarModal(true); setCarDropdown(false); }}>
-                  <span>+</span> {t('Add car')}
+                  <span className="menu-icon" aria-hidden="true">+</span> {t('Add car')}
                 </div>
                 {selectedCar && (
                   <div className="dropdown-item" onClick={() => { setEditCar(selectedCar); setShowCarModal(true); setCarDropdown(false); }}>
-                    <span>✎</span> {t('Edit {name}', { name: selectedCar.name })}
+                    <span className="menu-icon" aria-hidden="true">✎</span> {t('Edit {name}', { name: selectedCar.name })}
                   </div>
                 )}
                 {selectedCar && (
                   <div className="dropdown-item" onClick={() => { setCarDropdown(false); if (selectedCar.retired) setReactivateCar(selectedCar); else setRetireCar(selectedCar); }}>
                     {selectedCar.retired
-                      ? <><span>↺</span> {t('Reactivate {name}', { name: selectedCar.name })}</>
-                      : <><span>⏻</span> {t('Retire {name}…', { name: selectedCar.name })}</>}
+                      ? <><span className="menu-icon" aria-hidden="true">↺</span> {t('Reactivate {name}', { name: selectedCar.name })}</>
+                      : <><span className="menu-icon" aria-hidden="true">⏻</span> {t('Retire {name}…', { name: selectedCar.name })}</>}
                   </div>
                 )}
               </div>
@@ -344,15 +344,15 @@ export default function App() {
                 </button>
               )))}
               <div className="mobile-menu-sep" />
-              <button className="mobile-menu-tab" onClick={() => { setEditCar(null); setShowCarModal(true); setMobileMenu(false); }}><span>+</span> {t('Add car')}</button>
+              <button className="mobile-menu-tab" onClick={() => { setEditCar(null); setShowCarModal(true); setMobileMenu(false); }}><span className="menu-icon" aria-hidden="true">+</span> {t('Add car')}</button>
               {selectedCar && (
-                <button className="mobile-menu-tab" onClick={() => { setEditCar(selectedCar); setShowCarModal(true); setMobileMenu(false); }}><span>✎</span> {t('Edit {name}', { name: selectedCar.name })}</button>
+                <button className="mobile-menu-tab" onClick={() => { setEditCar(selectedCar); setShowCarModal(true); setMobileMenu(false); }}><span className="menu-icon" aria-hidden="true">✎</span> {t('Edit {name}', { name: selectedCar.name })}</button>
               )}
               {selectedCar && (
                 <button className="mobile-menu-tab" onClick={() => { setMobileMenu(false); if (selectedCar.retired) setReactivateCar(selectedCar); else setRetireCar(selectedCar); }}>
                   {selectedCar.retired
-                    ? <><span>↺</span> {t('Reactivate {name}', { name: selectedCar.name })}</>
-                    : <><span>⏻</span> {t('Retire {name}…', { name: selectedCar.name })}</>}
+                    ? <><span className="menu-icon" aria-hidden="true">↺</span> {t('Reactivate {name}', { name: selectedCar.name })}</>
+                    : <><span className="menu-icon" aria-hidden="true">⏻</span> {t('Retire {name}…', { name: selectedCar.name })}</>}
                 </button>
               )}
             </>

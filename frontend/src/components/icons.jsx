@@ -1,3 +1,5 @@
+import { t } from '../i18n.js';
+
 // Icon paths adapted from Lucide (https://lucide.dev), ISC licensed.
 const mk = (children) => function Icon({ size = 18, ...props }) {
   return (
@@ -18,16 +20,19 @@ export const AccessoriesIcon = mk(<><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0
 export const SubscriptionsIcon = mk(<><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></>);
 export const OtherIcon = mk(<><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" /><path d="M12 17.5v-11" /></>);
 
+// `label` is a getter so it always follows the current UI language
+const cat = (key, label, Icon, color) => ({ key, get label() { return t(label); }, Icon, color });
+
 export const EXPENSE_CATEGORIES = [
-  { key: 'insurance', label: 'Insurance', Icon: InsuranceIcon, color: '#0369a1' },
-  { key: 'tax', label: 'Tax', Icon: TaxIcon, color: '#64748b' },
-  { key: 'tires', label: 'Tires', Icon: TiresIcon, color: '#374151' },
-  { key: 'tolls_parking', label: 'Tolls & Parking', Icon: TollsParkingIcon, color: '#6366f1' },
-  { key: 'cleaning', label: 'Cleaning', Icon: CleaningIcon, color: '#06b6d4' },
-  { key: 'maintenance', label: 'Maintenance', Icon: MaintenanceIcon, color: '#f97316' },
-  { key: 'accessories', label: 'Accessories', Icon: AccessoriesIcon, color: '#a855f7' },
-  { key: 'subscriptions', label: 'Subscriptions', Icon: SubscriptionsIcon, color: '#ec4899' },
-  { key: 'other', label: 'Other', Icon: OtherIcon, color: '#9ca3af' },
+  cat('insurance', 'Insurance', InsuranceIcon, '#0369a1'),
+  cat('tax', 'Tax', TaxIcon, '#64748b'),
+  cat('tires', 'Tires', TiresIcon, '#374151'),
+  cat('tolls_parking', 'Tolls & Parking', TollsParkingIcon, '#6366f1'),
+  cat('cleaning', 'Cleaning', CleaningIcon, '#06b6d4'),
+  cat('maintenance', 'Maintenance', MaintenanceIcon, '#f97316'),
+  cat('accessories', 'Accessories', AccessoriesIcon, '#a855f7'),
+  cat('subscriptions', 'Subscriptions', SubscriptionsIcon, '#ec4899'),
+  cat('other', 'Other', OtherIcon, '#9ca3af'),
 ];
 
 export const EXPENSE_CATEGORY_MAP = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.key, c]));

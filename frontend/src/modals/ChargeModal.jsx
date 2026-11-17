@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Modal from '../components/Modal.jsx';
 import { fmtEur, fmtDateTimeInput, fmtDay } from '../format.js';
+import { t } from '../i18n.js';
 
 export default function ChargeModal({ open, onClose, onSaved, charge, cars, cpos, charges, api, toast, preselectedCarId }) {
   const sortedCpos = (() => {
@@ -61,9 +62,9 @@ export default function ChargeModal({ open, onClose, onSaved, charge, cars, cpos
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
 
   const submit = async () => {
-    if (!f.kwh || isNaN(parseFloat(f.kwh))) { setErr('kWh is required.'); return; }
+    if (!f.kwh || isNaN(parseFloat(f.kwh))) { setErr(t('kWh is required.')); return; }
     const chosenCar = cars.find((c) => c.id === f.car_id);
-    if (chosenCar?.sale_date && f.date.slice(0, 10) > chosenCar.sale_date) { setErr(`Car was retired on ${fmtDay(chosenCar.sale_date)}.`); return; }
+    if (chosenCar?.sale_date && f.date.slice(0, 10) > chosenCar.sale_date) { setErr(t('Car was retired on {date}.', { date: fmtDay(chosenCar.sale_date) })); return; }
     setSaving(true); setErr('');
     try {
       const kwh_charged = Math.round(parseFloat(f.kwh) * 100);
@@ -84,7 +85,7 @@ export default function ChargeModal({ open, onClose, onSaved, charge, cars, cpos
       };
       if (charge) await api.updateCharge(charge.id, payload);
       else await api.createCharge(payload);
-      toast('Charge saved!', 'success');
+      toast(t('Charge saved!'), 'success');
       onSaved();
     } catch (e) { setErr(e.message); }
     setSaving(false);
@@ -96,22 +97,22 @@ export default function ChargeModal({ open, onClose, onSaved, charge, cars, cpos
     <Modal
       open={open}
       onClose={onClose}
-      title={charge ? 'Edit Charge' : 'New Charge'}
+      title={charge ? t('Edit Charge') : t('New Charge')}
       footer={(
         <>
-          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" onClick={submit} disabled={saving}>{saving ? 'Saving…' : 'Save charge'}</button>
+          <button className="btn btn-ghost" onClick={onClose}>{t('Cancel')}</button>
+          <button className="btn btn-primary" onClick={submit} disabled={saving}>{saving ? t('Saving…') : t('Save charge')}</button>
         </>
       )}
     >
       {err && <div style={{ background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', borderRadius: 8, padding: '9px 13px', fontSize: 13, color: 'var(--red)', marginBottom: 14 }}>{err}</div>}
       <div className="form-row">
         <div className="form-group">
-          <label className="form-label">Date & Time</label>
+          <label className="form-label">{t('Date & Time')}</label>
           <input type="datetime-local" className="form-input" value={f.date} onChange={(e) => set('date', e.target.value)} />
         </div>
         <div className="form-group">
-          <label className="form-label">Car</label>
+          <label className="form-label">{t('Car')}</label>
           <select className="form-input form-select" value={f.car_id} onChange={(e) => set('car_id', e.target.value)}>
             {cars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
@@ -119,20 +120,20 @@ export default function ChargeModal({ open, onClose, onSaved, charge, cars, cpos
       </div>
       <div className="form-row">
         <div className="form-group">
-          <label className="form-label">kWh charged</label>
-          <input type="number" className="form-input" placeholder="e.g. 45.5" step="0.1" min="0" value={f.kwh} onChange={(e) => set('kwh', e.target.value)} />
+          <label className="form-label">{t('kWh charged')}</label>
+          <input type="number" className="form-input" placeholder={t('e.g. 45.5')} step="0.1" min="0" value={f.kwh} onChange={(e) => set('kwh', e.target.value)} />
         </div>
         <div className="form-group">
-          <label className="form-label">Charge type</label>
+          <label className="form-label">{t('Charge type')}</label>
           <div className="toggle-group">
-            {['AC', 'DC'].map((t) => (
-              <button key={t} className={`toggle-btn${f.charge_type === t ? ' active' : ''}`} onClick={() => set('charge_type', t)}>{t}</button>
+            {['AC', 'DC'].map((ct) => (
+              <button key={ct} className={`toggle-btn${f.charge_type === ct ? ' active' : ''}`} onClick={() => set('charge_type', ct)}>{ct}</button>
             ))}
           </div>
         </div>
       </div>
       <div className="form-group">
-        <label className="form-label">CPO (Charge Point Operator)</label>
+        <label className="form-label">{t('CPO (Charge Point Operator)')}</label>
         <select className="form-input form-select" value={f.cpo_id} onChange={(e) => set('cpo_id', e.target.value)}>
           {sortedCpos.top3.map((c) => <option key={c.id} value={c.id}>{c.name} — {fmtEur(c.default_price)} €/kWh</option>)}
           {sortedCpos.top3.length > 0 && sortedCpos.rest.length > 0 && <option disabled>──────────</option>}
@@ -140,29 +141,29 @@ export default function ChargeModal({ open, onClose, onSaved, charge, cars, cpos
         </select>
       </div>
       <div className="form-group">
-        <label className="form-label">Price</label>
+        <label className="form-label">{t('Price')}</label>
         <div className="price-mode-btns" style={{ marginBottom: 10 }}>
-          {[['auto', 'Auto (CPO default)'], ['total', 'Total cost'], ['per_kwh', 'Price per kWh']].map(([k, l]) => (
+          {[['auto', t('Auto (CPO default)')], ['total', t('Total cost')], ['per_kwh', t('Price per kWh')]].map(([k, l]) => (
             <button key={k} className={`price-mode-btn${f.price_mode === k ? ' active' : ''}`} onClick={() => set('price_mode', k)}>{l}</button>
           ))}
         </div>
-        {f.price_mode === 'auto' && selectedCpo && <p className="form-hint">Will use last price from {selectedCpo.name} ({fmtEur(selectedCpo.default_price)} €/kWh default)</p>}
-        {f.price_mode === 'total' && <input type="number" className="form-input" placeholder="Total cost in €" step="0.01" min="0" value={f.price_total} onChange={(e) => set('price_total', e.target.value)} />}
-        {f.price_mode === 'per_kwh' && <input type="number" className="form-input" placeholder="Price per kWh in €" step="0.001" min="0" value={f.price_per_kwh_val} onChange={(e) => set('price_per_kwh_val', e.target.value)} />}
+        {f.price_mode === 'auto' && selectedCpo && <p className="form-hint">{t('Will use last price from {name} ({price} €/kWh default)', { name: selectedCpo.name, price: fmtEur(selectedCpo.default_price) })}</p>}
+        {f.price_mode === 'total' && <input type="number" className="form-input" placeholder={t('Total cost in €')} step="0.01" min="0" value={f.price_total} onChange={(e) => set('price_total', e.target.value)} />}
+        {f.price_mode === 'per_kwh' && <input type="number" className="form-input" placeholder={t('Price per kWh in €')} step="0.001" min="0" value={f.price_per_kwh_val} onChange={(e) => set('price_per_kwh_val', e.target.value)} />}
       </div>
       <div className="form-row">
         <div className="form-group">
-          <label className="form-label">Odometer (km) <span style={{ fontWeight: 400, color: 'var(--text-light)' }}>optional</span></label>
-          <input type="number" className="form-input" placeholder="e.g. 24500" step="1" min="0" value={f.odometer} onChange={(e) => set('odometer', e.target.value)} />
+          <label className="form-label">{t('Odometer (km)')} <span style={{ fontWeight: 400, color: 'var(--text-light)' }}>{t('optional')}</span></label>
+          <input type="number" className="form-input" placeholder={t('e.g. 24500')} step="1" min="0" value={f.odometer} onChange={(e) => set('odometer', e.target.value)} />
         </div>
         <div className="form-group">
-          <label className="form-label">SoC after (%) <span style={{ fontWeight: 400, color: 'var(--text-light)' }}>optional</span></label>
+          <label className="form-label">{t('SoC after (%)')} <span style={{ fontWeight: 400, color: 'var(--text-light)' }}>{t('optional')}</span></label>
           <input type="number" className="form-input" placeholder="0–100" min="0" max="100" value={f.soc_after} onChange={(e) => set('soc_after', e.target.value)} />
         </div>
       </div>
       <div className="form-group">
-        <label className="form-label">Note <span style={{ fontWeight: 400, color: 'var(--text-light)' }}>optional</span></label>
-        <textarea className="form-input" placeholder="Any notes…" rows="2" style={{ resize: 'vertical' }} value={f.note} onChange={(e) => set('note', e.target.value)} />
+        <label className="form-label">{t('Note')} <span style={{ fontWeight: 400, color: 'var(--text-light)' }}>{t('optional')}</span></label>
+        <textarea className="form-input" placeholder={t('Any notes…')} rows="2" style={{ resize: 'vertical' }} value={f.note} onChange={(e) => set('note', e.target.value)} />
       </div>
     </Modal>
   );

@@ -22,6 +22,7 @@ Charge writes go through `_check_plausible` ([backend/app/operations/charging.py
 
 - Auth + base URL persist in `localStorage` under `cl_auth`. `apiClient` is rebuilt whenever auth changes; in demo mode the same shape is satisfied by `mockApi`.
 - Each tab has its own URL path (`TAB_PATHS` in App.jsx, dashboard at `/`) via the History API — no router library. Unknown paths and `/admin` for non-admins fall back to `/`.
+- UI strings go through `t()` / `tn()` from `src/i18n.js` (English source text is the key; German in `src/locales/de.js`, missing keys fall back to English). Language defaults to the browser's, is switchable in the user menu, and persists in `localStorage` under `evlogger-lang`. Don't name a local variable `t` in files that translate.
 - 401 from the API triggers logout (see `loadCars` in App.jsx).
 - Charges are loaded once into App-level state (`limit: 500`) and shared across `ChargesView` and `YearlyTrendsView`. `DashboardView` does its own range-filtered fetches via `getCharges({ from_date, to_date })`.
 

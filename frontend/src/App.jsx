@@ -14,6 +14,7 @@ import ConfirmDialog from './components/ConfirmDialog.jsx';
 import Badge from './components/Badge.jsx';
 import ApiTokensModal from './modals/ApiTokensModal.jsx';
 import { nextThemePref, setThemePref, useTheme } from './theme.js';
+import { t, useLang, setLang, LANGS, LANG_LABELS } from './i18n.js';
 import ToastContainer from './components/ToastContainer.jsx';
 
 const API_BASE = '/api';
@@ -41,6 +42,7 @@ export default function App() {
   const [dashTo, setDashTo] = useState(() => safeStorage.get('cl_dashTo') || '');
   const [tab, setTabState] = useState(() => tabFromPath(window.location.pathname));
   const { pref: themePref } = useTheme();
+  const lang = useLang();
   const [cars, setCars] = useState([]);
   const [selectedCarId, setSelectedCarId] = useState(() => safeStorage.get('cl_carId') || '');
   const [cpos, setCpos] = useState([]);
@@ -98,8 +100,8 @@ export default function App() {
 
   const toast = useCallback((msg, type = 'success') => {
     const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, msg, type }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3000);
+    setToasts((ts) => [...ts, { id, msg, type }]);
+    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 3000);
   }, []);
 
   const logout = () => {
@@ -210,7 +212,7 @@ export default function App() {
         sale_date: null,
         sale_odometer: null,
       });
-      toast(`${car.name} reactivated`, 'success');
+      toast(t('{name} reactivated', { name: car.name }), 'success');
       loadCars();
     } catch (e) { toast(e.message, 'error'); }
   };
@@ -222,12 +224,12 @@ export default function App() {
   if (!auth) return <LoginScreen onLogin={setAuth} onDemo={handleDemo} />;
 
   const tabs = [
-    { id: 'dashboard', label: 'Dashboard' },
-    { id: 'charges', label: 'Charges' },
-    { id: 'expenses', label: 'Expenses' },
-    { id: 'trends', label: 'Yearly Trends' },
-    { id: 'cpos', label: 'CPOs' },
-    ...(auth?.user?.is_admin ? [{ id: 'admin', label: 'Admin' }] : []),
+    { id: 'dashboard', label: t('Dashboard') },
+    { id: 'charges', label: t('Charges') },
+    { id: 'expenses', label: t('Expenses') },
+    { id: 'trends', label: t('Yearly Trends') },
+    { id: 'cpos', label: t('CPOs') },
+    ...(auth?.user?.is_admin ? [{ id: 'admin', label: t('Admin') }] : []),
   ];
 
   return (
@@ -241,16 +243,16 @@ export default function App() {
         </div>
 
         <nav className="topbar-tabs">
-          {tabs.map((t) => (
-            <button key={t.id} className={`tab-btn${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
-              {t.label}
+          {tabs.map((tb) => (
+            <button key={tb.id} className={`tab-btn${tab === tb.id ? ' active' : ''}`} onClick={() => setTab(tb.id)}>
+              {tb.label}
             </button>
           ))}
         </nav>
 
         <div className="topbar-spacer" />
 
-        <button className="hamburger-btn" onClick={(e) => { e.stopPropagation(); setMobileMenu((d) => !d); }} aria-label="Menu">
+        <button className="hamburger-btn" onClick={(e) => { e.stopPropagation(); setMobileMenu((d) => !d); }} aria-label={t('Menu')}>
           {mobileMenu
             ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="21" y2="17"/></svg>
@@ -261,7 +263,7 @@ export default function App() {
           <div className="dropdown-wrap" onClick={(e) => e.stopPropagation()}>
             <button className="car-switcher" onClick={() => setCarDropdown((d) => !d)}>
               <div className="car-dot" style={{ background: selectedCar?.color || '#94a3b8' }}></div>
-              {selectedCar?.name || 'Select car'}
+              {selectedCar?.name || t('Select car')}
               {selectedCar?.retired && <Badge type="Retired" />}
               <span className="car-chevron">▾</span>
             </button>
@@ -279,16 +281,16 @@ export default function App() {
                 )))}
                 <div className="dropdown-sep" />
                 <div className="dropdown-item" onClick={() => { setEditCar(null); setShowCarModal(true); setCarDropdown(false); }}>
-                  <span>+</span> Add car
+                  <span>+</span> {t('Add car')}
                 </div>
                 {selectedCar && (
                   <div className="dropdown-item" onClick={() => { setEditCar(selectedCar); setShowCarModal(true); setCarDropdown(false); }}>
-                    ✎ Edit {selectedCar.name}
+                    ✎ {t('Edit {name}', { name: selectedCar.name })}
                   </div>
                 )}
                 {selectedCar && (
                   <div className="dropdown-item" onClick={() => { setCarDropdown(false); if (selectedCar.retired) setReactivateCar(selectedCar); else setRetireCar(selectedCar); }}>
-                    {selectedCar.retired ? `↺ Reactivate ${selectedCar.name}` : `⏻ Retire ${selectedCar.name}…`}
+                    {selectedCar.retired ? `↺ ${t('Reactivate {name}', { name: selectedCar.name })}` : `⏻ ${t('Retire {name}…', { name: selectedCar.name })}`}
                   </div>
                 )}
               </div>
@@ -306,11 +308,14 @@ export default function App() {
                 <div style={{ fontWeight: 600, fontSize: 13 }}>{auth.user?.full_name || auth.user?.username}</div>
                 {auth.user?.email && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{auth.user.email}</div>}
               </div>
-              <div className="dropdown-item" onClick={() => { setUserDropdown(false); setShowTokensModal(true); }}>API tokens</div>
+              <div className="dropdown-item" onClick={() => { setUserDropdown(false); setShowTokensModal(true); }}>{t('API tokens')}</div>
               <div className="dropdown-item" onClick={() => setThemePref(nextThemePref(themePref))}>
-                Theme: {THEME_LABELS[themePref]}
+                {t('Theme')}: {t(THEME_LABELS[themePref])}
               </div>
-              <div className="dropdown-item" onClick={() => { setUserDropdown(false); logout(); }}>Sign out</div>
+              <div className="dropdown-item" onClick={() => setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length])}>
+                {t('Language')}: {LANG_LABELS[lang]}
+              </div>
+              <div className="dropdown-item" onClick={() => { setUserDropdown(false); logout(); }}>{t('Sign out')}</div>
             </div>
           )}
         </div>
@@ -319,16 +324,16 @@ export default function App() {
       {mobileMenu && (
         <div className="mobile-menu" onClick={(e) => e.stopPropagation()}>
           <nav className="mobile-menu-nav">
-            {tabs.map((t) => (
-              <button key={t.id} className={`mobile-menu-tab${tab === t.id ? ' active' : ''}`} onClick={() => { setTab(t.id); setMobileMenu(false); }}>
-                {t.label}
+            {tabs.map((tb) => (
+              <button key={tb.id} className={`mobile-menu-tab${tab === tb.id ? ' active' : ''}`} onClick={() => { setTab(tb.id); setMobileMenu(false); }}>
+                {tb.label}
               </button>
             ))}
           </nav>
           {cars.length > 0 && (
             <>
               <div className="mobile-menu-sep" />
-              <div className="mobile-menu-section-label">Car</div>
+              <div className="mobile-menu-section-label">{t('Car')}</div>
               {[...activeCars, ...(retiredCars.length ? [null] : []), ...retiredCars].map((c) => (c === null ? <div key="retired-sep" className="mobile-menu-sep" /> : (
                 <button key={c.id} className={`mobile-menu-tab${c.id === selectedCarId ? ' active' : ''}${c.retired ? ' car-retired' : ''}`} onClick={() => { handleSetSelectedCarId(c.id); setMobileMenu(false); }}>
                   <div className="car-dot" style={{ background: c.color || '#94a3b8' }} />
@@ -337,19 +342,19 @@ export default function App() {
                 </button>
               )))}
               <div className="mobile-menu-sep" />
-              <button className="mobile-menu-tab" onClick={() => { setEditCar(null); setShowCarModal(true); setMobileMenu(false); }}>+ Add car</button>
+              <button className="mobile-menu-tab" onClick={() => { setEditCar(null); setShowCarModal(true); setMobileMenu(false); }}>+ {t('Add car')}</button>
               {selectedCar && (
-                <button className="mobile-menu-tab" onClick={() => { setEditCar(selectedCar); setShowCarModal(true); setMobileMenu(false); }}>✎ Edit {selectedCar.name}</button>
+                <button className="mobile-menu-tab" onClick={() => { setEditCar(selectedCar); setShowCarModal(true); setMobileMenu(false); }}>✎ {t('Edit {name}', { name: selectedCar.name })}</button>
               )}
               {selectedCar && (
                 <button className="mobile-menu-tab" onClick={() => { setMobileMenu(false); if (selectedCar.retired) setReactivateCar(selectedCar); else setRetireCar(selectedCar); }}>
-                  {selectedCar.retired ? `↺ Reactivate ${selectedCar.name}` : `⏻ Retire ${selectedCar.name}…`}
+                  {selectedCar.retired ? `↺ ${t('Reactivate {name}', { name: selectedCar.name })}` : `⏻ ${t('Retire {name}…', { name: selectedCar.name })}`}
                 </button>
               )}
             </>
           )}
           <div className="mobile-menu-sep" />
-          <button className="mobile-menu-tab" onClick={() => { setMobileMenu(false); logout(); }}>Sign out</button>
+          <button className="mobile-menu-tab" onClick={() => { setMobileMenu(false); logout(); }}>{t('Sign out')}</button>
         </div>
       )}
 
@@ -364,14 +369,14 @@ export default function App() {
 
       {cars.length === 0 && auth && (
         <div style={{ position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 20px', boxShadow: 'var(--shadow-md)', display: 'flex', alignItems: 'center', gap: 12, zIndex: 500 }}>
-          <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>No cars yet.</span>
-          <button className="btn btn-primary btn-sm" onClick={() => { setEditCar(null); setShowCarModal(true); }}>Add your first car</button>
+          <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{t('No cars yet.')}</span>
+          <button className="btn btn-primary btn-sm" onClick={() => { setEditCar(null); setShowCarModal(true); }}>{t('Add your first car')}</button>
         </div>
       )}
 
       <CarModal open={showCarModal} onClose={() => setShowCarModal(false)} onSaved={() => { setShowCarModal(false); loadCars(); }} car={editCar} api={apiClient} toast={toast} />
       <RetireCarModal open={!!retireCar} onClose={() => setRetireCar(null)} onSaved={() => { setRetireCar(null); loadCars(); }} car={retireCar} api={apiClient} toast={toast} />
-      <ConfirmDialog open={!!reactivateCar} title="Reactivate car" confirmLabel="Reactivate" danger={false} message={`Reactivate ${reactivateCar?.name}? The sale data will be removed.`} onConfirm={reactivate} onCancel={() => setReactivateCar(null)} />
+      <ConfirmDialog open={!!reactivateCar} title={t('Reactivate car')} confirmLabel={t('Reactivate')} danger={false} message={t('Reactivate {name}? The sale data will be removed.', { name: reactivateCar?.name })} onConfirm={reactivate} onCancel={() => setReactivateCar(null)} />
       <ApiTokensModal open={showTokensModal} onClose={() => setShowTokensModal(false)} api={apiClient} toast={toast} />
       <ToastContainer toasts={toasts} />
     </div>

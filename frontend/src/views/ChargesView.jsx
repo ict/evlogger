@@ -4,6 +4,7 @@ import Badge from '../components/Badge.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ChargeModal from '../modals/ChargeModal.jsx';
 import { fmtKwh, fmtEur, fmtDate, fmtDay } from '../format.js';
+import { t } from '../i18n.js';
 
 const PAGE_SIZE = 20;
 
@@ -41,7 +42,7 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
   const pageCharges = carCharges.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   const doDelete = async () => {
-    try { await api.deleteCharge(deleteTarget); toast('Deleted.', 'success'); reload(); }
+    try { await api.deleteCharge(deleteTarget); toast(t('Deleted.'), 'success'); reload(); }
     catch (e) { toast(e.message, 'error'); }
     setDeleteTarget(null);
   };
@@ -49,16 +50,16 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto' }}>
       <div className="section-header">
-        <div className="section-title">Charges</div>
+        <div className="section-title">{t('Charges')}</div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <input className="input-sm" placeholder="Search CPO, note…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} style={{ width: 180 }} />
+          <input className="input-sm" placeholder={t('Search CPO, note…')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} style={{ width: 180 }} />
           <button
             className="btn btn-primary btn-sm"
             disabled={retired}
             style={retired ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
-            title={retired ? `Car retired on ${fmtDay(car.sale_date)}` : undefined}
+            title={retired ? t('Car retired on {date}', { date: fmtDay(car.sale_date) }) : undefined}
             onClick={() => { setEditCharge(null); setShowModal(true); }}
-          >+ Add charge</button>
+          >+ {t('Add charge')}</button>
         </div>
       </div>
 
@@ -69,22 +70,22 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
               <table>
                 <thead>
                   <tr>
-                    <th>Date</th>
+                    <th>{t('Date')}</th>
                     <th>kWh</th>
-                    <th>Type</th>
-                    <th>CPO</th>
-                    <th>€ total</th>
+                    <th>{t('Type')}</th>
+                    <th>{t('CPO')}</th>
+                    <th>{t('€ total')}</th>
                     <th>€/kWh</th>
-                    <th>Odometer</th>
-                    <th>Distance</th>
+                    <th>{t('Odometer')}</th>
+                    <th>{t('Distance')}</th>
                     <th>SoC</th>
-                    <th>Note</th>
+                    <th>{t('Note')}</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   {pageCharges.length === 0 && (
-                    <tr><td colSpan="11"><div className="empty-state"><div className="empty-state-icon">⚡</div><div className="empty-state-text">No charges yet. Add your first one!</div></div></td></tr>
+                    <tr><td colSpan="11"><div className="empty-state"><div className="empty-state-icon">⚡</div><div className="empty-state-text">{t('No charges yet. Add your first one!')}</div></div></td></tr>
                   )}
                   {pageCharges.map((c) => (
                     <tr key={c.id}>
@@ -100,8 +101,8 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
                       <td className="muted" style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.note || ''}>{c.note || '—'}</td>
                       <td>
                         <div className="row-actions">
-                          <button className="action-btn" title="Edit" onClick={() => { setEditCharge(c); setShowModal(true); }}>✎</button>
-                          <button className="action-btn danger" title="Delete" onClick={() => setDeleteTarget(c.id)}>🗑</button>
+                          <button className="action-btn" title={t('Edit')} onClick={() => { setEditCharge(c); setShowModal(true); }}>✎</button>
+                          <button className="action-btn danger" title={t('Delete')} onClick={() => setDeleteTarget(c.id)}>🗑</button>
                         </div>
                       </td>
                     </tr>
@@ -116,7 +117,7 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
                   <button key={i} className={`page-btn${page === i ? ' active' : ''}`} onClick={() => setPage(i)}>{i + 1}</button>
                 )).slice(Math.max(0, page - 2), page + 3)}
                 <button className="page-btn" onClick={() => setPage((p) => p + 1)} disabled={page === pages - 1}>›</button>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 6 }}>{carCharges.length} total</span>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 6 }}>{t('{n} total', { n: carCharges.length })}</span>
               </div>
             )}
           </>
@@ -135,7 +136,7 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
         toast={toast}
         preselectedCarId={selectedCarId}
       />
-      <ConfirmDialog open={!!deleteTarget} message="Delete this charge? This cannot be undone." onConfirm={doDelete} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={!!deleteTarget} message={t('Delete this charge? This cannot be undone.')} onConfirm={doDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }

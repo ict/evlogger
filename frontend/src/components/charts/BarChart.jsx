@@ -1,4 +1,5 @@
 import ChartCanvas from './ChartCanvas.jsx';
+import { t } from '../../i18n.js';
 
 const ACCENT = '#2563eb';
 const CHART_FONT = 'Plus Jakarta Sans';
@@ -35,7 +36,7 @@ export default function BarChart({ labels, values, datasets, stacked, unit, colo
         ...BASE_OPTS.plugins.tooltip, mode: 'index', intersect: false,
         callbacks: {
           label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} ${unit || ''}`,
-          footer: stacked ? (items) => `Total: ${items.reduce((s, i) => s + i.parsed.y, 0).toFixed(2)} ${unit || ''}` : undefined,
+          footer: stacked ? (items) => `${t('Total')}: ${items.reduce((s, i) => s + i.parsed.y, 0).toFixed(2)} ${unit || ''}` : undefined,
         },
       }
     : { ...BASE_OPTS.plugins.tooltip, callbacks: { label: (ctx) => `${(horizontal ? ctx.parsed.x : ctx.parsed.y).toFixed(1)} ${unit || ''}` } };

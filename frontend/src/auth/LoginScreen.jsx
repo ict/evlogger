@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { makeApi } from '../api.js';
+import { t } from '../i18n.js';
 
 const API_BASE = '/api';
 
@@ -45,35 +46,35 @@ function LoginForm({ onLogin, onDemo, onRegister }) {
   return (
     <form className="login-card" onSubmit={submit}>
       <Logo />
-      <div className="login-title">Welcome back</div>
-      <div className="login-sub">Sign in to track your EV charging sessions</div>
+      <div className="login-title">{t('Welcome back')}</div>
+      <div className="login-sub">{t('Sign in to track your EV charging sessions')}</div>
       {error && <div className="login-error">{error}</div>}
       <div className="form-group">
-        <label className="form-label">Username</label>
+        <label className="form-label">{t('Username')}</label>
         <input className="form-input" type="text" placeholder="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
       </div>
       <div className="form-group">
-        <label className="form-label">Password</label>
+        <label className="form-label">{t('Password')}</label>
         <input className="form-input" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </div>
       <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '11px 0', marginTop: 4 }} disabled={loading}>
-        {loading ? 'Signing in…' : 'Sign in'}
+        {loading ? t('Signing in…') : t('Sign in')}
       </button>
       {import.meta.env.VITE_DEMO_ENABLED === 'true' && <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0 0' }}>
         <div style={{ flex: 1, height: 1, background: 'var(--border)' }}></div>
-        <span style={{ fontSize: 12, color: 'var(--text-light)' }}>or</span>
+        <span style={{ fontSize: 12, color: 'var(--text-light)' }}>{t('or')}</span>
         <div style={{ flex: 1, height: 1, background: 'var(--border)' }}></div>
       </div>
       <button type="button" className="btn btn-ghost" style={{ width: '100%', justifyContent: 'center', padding: '10px 0', marginTop: 12 }} onClick={onDemo}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-        Try demo — no account needed
+        {t('Try demo — no account needed')}
       </button>
       </>}
       <div style={{ textAlign: 'center', marginTop: 20, fontSize: 13, color: 'var(--text-muted)' }}>
-        No account?{' '}
+        {t('No account?')}{' '}
         <button type="button" onClick={onRegister} style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 13, fontWeight: 600, padding: 0 }}>
-          Create one
+          {t('Create one')}
         </button>
       </div>
     </form>
@@ -91,7 +92,7 @@ function RegisterStep1({ onDone, onBack }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (password !== confirm) { setError('Passwords do not match'); return; }
+    if (password !== confirm) { setError(t('Passwords do not match')); return; }
     setLoading(true); setError('');
     try {
       const unauthApi = makeApi(API_BASE, null);
@@ -104,7 +105,7 @@ function RegisterStep1({ onDone, onBack }) {
       onDone(auth, authedApi);
     } catch (e) {
       const msg = e.message === 'Registration is disabled'
-        ? 'Registration is currently disabled by the administrator.'
+        ? t('Registration is currently disabled by the administrator.')
         : e.message;
       setError(msg);
     }
@@ -114,36 +115,36 @@ function RegisterStep1({ onDone, onBack }) {
   return (
     <form className="login-card" onSubmit={submit}>
       <Logo />
-      <div className="login-title">Create account</div>
-      <div className="login-sub">Step 1 of 2 — your details</div>
+      <div className="login-title">{t('Create account')}</div>
+      <div className="login-sub">{t('Step 1 of 2 — your details')}</div>
       {error && <div className="login-error">{error}</div>}
       <div className="form-group">
-        <label className="form-label">Username <span style={{ color: 'var(--red)' }}>*</span></label>
+        <label className="form-label">{t('Username')} <span style={{ color: 'var(--red)' }}>*</span></label>
         <input className="form-input" type="text" placeholder="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
       </div>
       <div className="form-group">
-        <label className="form-label">Password <span style={{ color: 'var(--red)' }}>*</span></label>
+        <label className="form-label">{t('Password')} <span style={{ color: 'var(--red)' }}>*</span></label>
         <input className="form-input" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </div>
       <div className="form-group">
-        <label className="form-label">Confirm password <span style={{ color: 'var(--red)' }}>*</span></label>
+        <label className="form-label">{t('Confirm password')} <span style={{ color: 'var(--red)' }}>*</span></label>
         <input className="form-input" type="password" placeholder="••••••••" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
       </div>
       <div className="form-group">
-        <label className="form-label">Full name <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span></label>
+        <label className="form-label">{t('Full name')} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>{t('(optional)')}</span></label>
         <input className="form-input" type="text" placeholder="Jane Smith" value={fullName} onChange={(e) => setFullName(e.target.value)} />
       </div>
       <div className="form-group">
-        <label className="form-label">Email <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span></label>
+        <label className="form-label">{t('Email')} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>{t('(optional)')}</span></label>
         <input className="form-input" type="email" placeholder="jane@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '11px 0', marginTop: 4 }} disabled={loading}>
-        {loading ? 'Creating account…' : 'Continue'}
+        {loading ? t('Creating account…') : t('Continue')}
       </button>
       <div style={{ textAlign: 'center', marginTop: 16, fontSize: 13, color: 'var(--text-muted)' }}>
-        Already have an account?{' '}
+        {t('Already have an account?')}{' '}
         <button type="button" onClick={onBack} style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 13, fontWeight: 600, padding: 0 }}>
-          Sign in
+          {t('Sign in')}
         </button>
       </div>
     </form>
@@ -185,35 +186,35 @@ function RegisterStep2({ auth, authedApi, onLogin }) {
   return (
     <form className="login-card" onSubmit={submit}>
       <Logo />
-      <div className="login-title">Add your first car</div>
-      <div className="login-sub">Step 2 of 2 — optional, you can do this later</div>
-      {error && <div className="login-error">{error} <button type="button" onClick={skip} style={{ marginLeft: 8, background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 12, fontWeight: 600, padding: 0 }}>Skip anyway</button></div>}
+      <div className="login-title">{t('Add your first car')}</div>
+      <div className="login-sub">{t('Step 2 of 2 — optional, you can do this later')}</div>
+      {error && <div className="login-error">{error} <button type="button" onClick={skip} style={{ marginLeft: 8, background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 12, fontWeight: 600, padding: 0 }}>{t('Skip anyway')}</button></div>}
       <div className="form-group">
-        <label className="form-label">Car name <span style={{ color: 'var(--red)' }}>*</span></label>
-        <input className="form-input" type="text" placeholder="My Tesla" value={name} onChange={(e) => setName(e.target.value)} required />
+        <label className="form-label">{t('Car name')} <span style={{ color: 'var(--red)' }}>*</span></label>
+        <input className="form-input" type="text" placeholder={t('My Tesla')} value={name} onChange={(e) => setName(e.target.value)} required />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <div className="form-group">
-          <label className="form-label">Make</label>
+          <label className="form-label">{t('Make')}</label>
           <input className="form-input" type="text" placeholder="Tesla" value={make} onChange={(e) => setMake(e.target.value)} />
         </div>
         <div className="form-group">
-          <label className="form-label">Model</label>
+          <label className="form-label">{t('Model')}</label>
           <input className="form-input" type="text" placeholder="Model 3" value={model} onChange={(e) => setModel(e.target.value)} />
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <div className="form-group">
-          <label className="form-label">Battery capacity (kWh) <span style={{ color: 'var(--red)' }}>*</span></label>
+          <label className="form-label">{t('Battery capacity (kWh)')} <span style={{ color: 'var(--red)' }}>*</span></label>
           <input className="form-input" type="number" min="1" step="0.1" placeholder="75" value={capacity} onChange={(e) => setCapacity(e.target.value)} required />
         </div>
         <div className="form-group">
-          <label className="form-label">Odometer (km)</label>
+          <label className="form-label">{t('Odometer (km)')}</label>
           <input className="form-input" type="number" min="0" placeholder="0" value={odometer} onChange={(e) => setOdometer(e.target.value)} />
         </div>
       </div>
       <div className="form-group">
-        <label className="form-label">Color</label>
+        <label className="form-label">{t('Color')}</label>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
           {COLORS.map((c) => (
             <div key={c} onClick={() => setColor(c)} style={{ width: 28, height: 28, borderRadius: '50%', background: c, cursor: 'pointer', border: color === c ? '3px solid var(--text)' : '3px solid transparent', boxSizing: 'border-box' }} />
@@ -222,10 +223,10 @@ function RegisterStep2({ auth, authedApi, onLogin }) {
       </div>
       <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
         <button type="button" className="btn btn-ghost" style={{ flex: 1, justifyContent: 'center', padding: '10px 0' }} onClick={skip}>
-          Skip for now
+          {t('Skip for now')}
         </button>
         <button type="submit" className="btn btn-primary" style={{ flex: 2, justifyContent: 'center', padding: '11px 0' }} disabled={loading}>
-          {loading ? 'Adding car…' : 'Add car & continue'}
+          {loading ? t('Adding car…') : t('Add car & continue')}
         </button>
       </div>
     </form>

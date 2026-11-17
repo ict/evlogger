@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import Spinner from '../components/Spinner.jsx';
 import BarChart from '../components/charts/BarChart.jsx';
 import { yearlyCosts, usedCategories } from '../costs.js';
+import { t, tn } from '../i18n.js';
 
 function Delta({ val, prev, lowerIsBetter, unit, decimals = 2 }) {
   if (prev == null || prev === 0) return null;
@@ -23,20 +24,20 @@ function YearRow({ data, showExpenses }) {
   const { year, totalDist, totalPrice, otherCosts, totalCost, pricePer100km, kwhPer100km, prev, count } = data;
   const d = (val, pv, show, decimals = 2) => (prev && show ? <Delta val={val} prev={pv} lowerIsBetter={true} unit="€" decimals={decimals} /> : null);
   const cards = [
-    { label: 'Total Distance',   value: totalDist > 0 ? totalDist.toLocaleString('de-DE') + ' km' : '—', delta: prev && totalDist > 0 ? <Delta val={totalDist} prev={prev.totalDist} lowerIsBetter={false} unit="km" decimals={0} /> : null },
-    { label: showExpenses ? 'Charging' : 'Total Price', value: totalPrice > 0 ? totalPrice.toFixed(2) + ' €' : '—', delta: d(totalPrice, prev?.totalPrice, totalPrice > 0) },
+    { label: t('Total Distance'),   value: totalDist > 0 ? totalDist.toLocaleString('de-DE') + ' km' : '—', delta: prev && totalDist > 0 ? <Delta val={totalDist} prev={prev.totalDist} lowerIsBetter={false} unit="km" decimals={0} /> : null },
+    { label: showExpenses ? t('Charging') : t('Total Price'), value: totalPrice > 0 ? totalPrice.toFixed(2) + ' €' : '—', delta: d(totalPrice, prev?.totalPrice, totalPrice > 0) },
     ...(showExpenses ? [
-      { label: 'Expenses', value: otherCosts !== 0 ? otherCosts.toFixed(2) + ' €' : '—', delta: d(otherCosts, prev?.otherCosts, otherCosts !== 0) },
-      { label: 'Total', value: totalCost > 0 ? totalCost.toFixed(2) + ' €' : '—', delta: d(totalCost, prev?.totalCost, totalCost > 0) },
+      { label: t('Expenses'), value: otherCosts !== 0 ? otherCosts.toFixed(2) + ' €' : '—', delta: d(otherCosts, prev?.otherCosts, otherCosts !== 0) },
+      { label: t('Total'), value: totalCost > 0 ? totalCost.toFixed(2) + ' €' : '—', delta: d(totalCost, prev?.totalCost, totalCost > 0) },
     ] : []),
-    { label: 'Price per 100 km', value: pricePer100km > 0 ? pricePer100km.toFixed(2) + ' €' : '—',       delta: d(pricePer100km, prev?.pricePer100km, pricePer100km > 0) },
+    { label: t('Price per 100 km'), value: pricePer100km > 0 ? pricePer100km.toFixed(2) + ' €' : '—',       delta: d(pricePer100km, prev?.pricePer100km, pricePer100km > 0) },
     { label: 'kWh / 100 km',     value: kwhPer100km > 0 ? kwhPer100km.toFixed(2) : '—',                   delta: prev && kwhPer100km > 0 ? <Delta val={kwhPer100km} prev={prev.kwhPer100km} lowerIsBetter={true} unit="kWh" decimals={2} /> : null },
   ];
   return (
     <div style={{ marginBottom: 28 }}>
       <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px', marginBottom: 12, color: 'var(--text)' }}>
         {year}
-        <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-light)', marginLeft: 10 }}>{count} session{count !== 1 ? 's' : ''}</span>
+        <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-light)', marginLeft: 10 }}>{tn(count, '{n} session', '{n} sessions')}</span>
       </div>
       <div className={`stats-grid${showExpenses ? ' stats-grid-3' : ''}`}>
         {cards.map((c) => (
@@ -130,7 +131,7 @@ export default function YearlyTrendsView({ charges, loading, expenses = [], expe
   if (yearlyData.length === 0) return (
     <div className="empty-state" style={{ marginTop: 60 }}>
       <div className="empty-state-icon">📅</div>
-      <div className="empty-state-text">No charge or expense data yet to display yearly trends.</div>
+      <div className="empty-state-text">{t('No charge or expense data yet to display yearly trends.')}</div>
     </div>
   );
 
@@ -140,48 +141,48 @@ export default function YearlyTrendsView({ charges, loading, expenses = [], expe
   return (
     <div style={{ maxWidth: 1000, margin: '0 auto' }}>
       <div className="section-header" style={{ marginBottom: 20 }}>
-        <div className="section-title">Yearly Trends</div>
-        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Full dataset — all time</span>
+        <div className="section-title">{t('Yearly Trends')}</div>
+        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t('Full dataset — all time')}</span>
       </div>
 
       {hasMultiple && (
         <div className="charts-grid" style={{ marginBottom: 28 }}>
           <div className="chart-card">
-            <div className="chart-card-header"><div className="chart-card-title">Price per 100 km <span className="chart-card-unit">€</span></div></div>
+            <div className="chart-card-header"><div className="chart-card-title">{t('Price per 100 km')} <span className="chart-card-unit">€</span></div></div>
             <div className="chart-canvas-wrap">
               <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.pricePer100km.toFixed(2)))} unit="€/100 km" color="#f97316" showValues valueDecimals={2} valueUnit="€" />
             </div>
           </div>
           {showExpenses && (
             <div className="chart-card">
-              <div className="chart-card-header"><div className="chart-card-title">Running cost per 100 km <span className="chart-card-unit">€ · charging + expenses</span></div></div>
+              <div className="chart-card-header"><div className="chart-card-title">{t('Running cost per 100 km')} <span className="chart-card-unit">€ · {t('charging + expenses')}</span></div></div>
               <div className="chart-canvas-wrap">
                 <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.runningPer100km.toFixed(2)))} unit="€/100 km" color="#0ea5e9" showValues valueDecimals={2} valueUnit="€" />
               </div>
             </div>
           )}
           <div className="chart-card">
-            <div className="chart-card-header"><div className="chart-card-title">Distance driven <span className="chart-card-unit">km per year</span></div></div>
+            <div className="chart-card-header"><div className="chart-card-title">{t('Distance driven')} <span className="chart-card-unit">{t('km per year')}</span></div></div>
             <div className="chart-canvas-wrap">
               <BarChart labels={labels} values={yearlyData.map((d) => d.totalDist)} unit="km" color="#22c55e" showValues valueDecimals={0} valueUnit="km" />
             </div>
           </div>
           <div className="chart-card">
-            <div className="chart-card-header"><div className="chart-card-title">Consumption <span className="chart-card-unit">kWh / 100 km</span></div></div>
+            <div className="chart-card-header"><div className="chart-card-title">{t('Consumption')} <span className="chart-card-unit">kWh / 100 km</span></div></div>
             <div className="chart-canvas-wrap">
               <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.kwhPer100km.toFixed(2)))} unit="kWh/100 km" color="#8b5cf6" showValues valueDecimals={1} valueUnit="kWh" />
             </div>
           </div>
           <div className="chart-card" style={{ gridColumn: '1 / -1' }}>
-            <div className="chart-card-header"><div className="chart-card-title">Total Cost<span className="chart-card-unit">€ per year{showExpenses ? ` · charging + expenses${hasIncome ? ' − income' : ''}` : ''}</span></div></div>
+            <div className="chart-card-header"><div className="chart-card-title">{t('Total Cost')}<span className="chart-card-unit">{t('€ per year')}{showExpenses ? ` · ${t('charging + expenses')}${hasIncome ? ` − ${t('income')}` : ''}` : ''}</span></div></div>
             <div className="chart-canvas-wrap" style={{ height: showExpenses ? 380 : 260 }}>
               {showExpenses ? (
                 <BarChart
                   labels={labels}
                   datasets={[
-                    { label: 'Charging', values: yearlyData.map((d) => parseFloat(d.totalPrice.toFixed(2))), color: '#2563eb' },
+                    { label: t('Charging'), values: yearlyData.map((d) => parseFloat(d.totalPrice.toFixed(2))), color: '#2563eb' },
                     ...categories.map((c) => ({ label: c.label, values: yearlyData.map((d) => parseFloat(((d.byCategory[c.key] || 0) / 100).toFixed(2))), color: c.color })),
-                    ...(hasIncome ? [{ label: 'Income', values: yearlyData.map((d) => -parseFloat(d.income.toFixed(2))), color: '#16a34a' }] : []),
+                    ...(hasIncome ? [{ label: t('Income'), values: yearlyData.map((d) => -parseFloat(d.income.toFixed(2))), color: '#16a34a' }] : []),
                   ]}
                   stacked unit="€" showValues valueDecimals={0} valueUnit="€"
                 />

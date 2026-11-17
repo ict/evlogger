@@ -5,6 +5,7 @@ import ExpenseModal from '../modals/ExpenseModal.jsx';
 import { CategoryChip, CategoryIcon, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_MAP } from '../components/icons.jsx';
 import { fmtEur, fmtDate, fmtDay } from '../format.js';
 import { isIncome } from '../costs.js';
+import { t } from '../i18n.js';
 
 const safeStorage = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -66,7 +67,7 @@ export default function ExpensesView({ api, expenses, loading, reload, cars, sel
   }, [filtered]);
 
   const doDelete = async () => {
-    try { await api.deleteExpense(deleteTarget); toast('Deleted.', 'success'); reload(); }
+    try { await api.deleteExpense(deleteTarget); toast(t('Deleted.'), 'success'); reload(); }
     catch (e) { toast(e.message, 'error'); }
     setDeleteTarget(null);
   };
@@ -76,34 +77,34 @@ export default function ExpensesView({ api, expenses, loading, reload, cars, sel
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto' }}>
       <div className="section-header">
-        <div className="section-title">Expenses</div>
+        <div className="section-title">{t('Expenses')}</div>
         <button
           className="btn btn-primary btn-sm"
           disabled={retired || !car}
           style={retired ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
-          title={retired ? `Car retired on ${fmtDay(car.sale_date)}` : undefined}
+          title={retired ? t('Car retired on {date}', { date: fmtDay(car.sale_date) }) : undefined}
           onClick={openAdd}
-        >+ Add expense</button>
+        >+ {t('Add expense')}</button>
       </div>
 
       {loading ? <div className="card"><Spinner /></div> : carExpenses.length === 0 ? (
         <div className="card">
           <div className="empty-state">
             <div className="empty-state-icon">🧾</div>
-            <div className="empty-state-text">No expenses yet. Add your first one!</div>
-            {!retired && car && <button className="btn btn-primary btn-sm" style={{ marginTop: 16 }} onClick={openAdd}>+ Add expense</button>}
+            <div className="empty-state-text">{t('No expenses yet. Add your first one!')}</div>
+            {!retired && car && <button className="btn btn-primary btn-sm" style={{ marginTop: 16 }} onClick={openAdd}>+ {t('Add expense')}</button>}
           </div>
         </div>
       ) : (
         <>
           <div className="exp-chips">
-            <button className={`chip${cat === 'all' ? ' active' : ''}`} onClick={() => changeCat('all')}>All</button>
+            <button className={`chip${cat === 'all' ? ' active' : ''}`} onClick={() => changeCat('all')}>{t('All')}</button>
             {hasIncome && (
               <button
                 className={`chip${cat === 'income' ? ' active' : ''}`}
                 style={cat === 'income' ? { background: 'var(--green)', borderColor: 'var(--green)' } : undefined}
                 onClick={() => changeCat('income')}
-              >Income</button>
+              >{t('Income')}</button>
             )}
             {EXPENSE_CATEGORIES.map((c) => (
               <button
@@ -119,7 +120,7 @@ export default function ExpensesView({ api, expenses, loading, reload, cars, sel
 
           <div className="card exp-summary">
             <div className="exp-summary-total">
-              <div className="stat-label">{cat === 'all' ? (hasIncome ? 'Net total' : 'Total') : cat === 'income' ? 'Income' : EXPENSE_CATEGORY_MAP[cat].label}</div>
+              <div className="stat-label">{cat === 'all' ? (hasIncome ? t('Net total') : t('Total')) : cat === 'income' ? t('Income') : EXPENSE_CATEGORY_MAP[cat].label}</div>
               <div className="exp-total" style={netStyle(total)}>{fmtNet(total)}</div>
             </div>
             {cat === 'all' && breakdown.length > 1 && (
@@ -136,7 +137,7 @@ export default function ExpensesView({ api, expenses, loading, reload, cars, sel
 
           <div className="card" style={{ overflow: 'hidden' }}>
             {years.length === 0 && (
-              <div className="empty-state"><div className="empty-state-text">{cat === 'income' ? 'No income entries.' : 'No expenses in this category.'}</div></div>
+              <div className="empty-state"><div className="empty-state-text">{cat === 'income' ? t('No income entries.') : t('No expenses in this category.')}</div></div>
             )}
             {years.map((g) => (
               <div key={g.year}>
@@ -148,13 +149,13 @@ export default function ExpensesView({ api, expenses, loading, reload, cars, sel
                       <CategoryChip category={catKey(e)} />
                       <div className="exp-date">{fmtDate(e.date)}</div>
                       <div className="exp-main">
-                        <div className="exp-cat">{c.label}{isIncome(e) && <span className="exp-income-tag">Income</span>}</div>
+                        <div className="exp-cat">{c.label}{isIncome(e) && <span className="exp-income-tag">{t('Income')}</span>}</div>
                         {e.note && <div className="exp-note" title={e.note}>{e.note}</div>}
                       </div>
                       <div className={`exp-amount${isIncome(e) ? ' income' : ''}`}>{isIncome(e) ? '+' : ''}{fmtEur(e.amount)} €</div>
                       <div className="row-actions">
-                        <button className="action-btn" title="Edit" onClick={() => { setEditExpense(e); setShowModal(true); }}>✎</button>
-                        <button className="action-btn danger" title="Delete" onClick={() => setDeleteTarget(e.id)}>🗑</button>
+                        <button className="action-btn" title={t('Edit')} onClick={() => { setEditExpense(e); setShowModal(true); }}>✎</button>
+                        <button className="action-btn danger" title={t('Delete')} onClick={() => setDeleteTarget(e.id)}>🗑</button>
                       </div>
                     </div>
                   );
@@ -174,7 +175,7 @@ export default function ExpensesView({ api, expenses, loading, reload, cars, sel
         api={api}
         toast={toast}
       />
-      <ConfirmDialog open={!!deleteTarget} message="Delete this entry? This cannot be undone." onConfirm={doDelete} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={!!deleteTarget} message={t('Delete this entry? This cannot be undone.')} onConfirm={doDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }

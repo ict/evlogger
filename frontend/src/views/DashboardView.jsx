@@ -6,6 +6,7 @@ import BarChart from '../components/charts/BarChart.jsx';
 import { CategoryChip } from '../components/icons.jsx';
 import { getTimeframeRange, fmtMoney, fmtMoney0, fmtPerKm, fmtPer100km, fmtMonths, fmtDay } from '../format.js';
 import { computeTco, expensesInRange, sumExpenses, sumIncome, categoryBreakdown, isIncome } from '../costs.js';
+import { t, tn } from '../i18n.js';
 
 const CPO_PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899', '#14b8a6', '#a855f7'];
 
@@ -14,41 +15,41 @@ function TcoCard({ tco, car, incomplete }) {
   const perKm = (v) => (v == null ? '—' : fmtPer100km(v));
   const sub = (v) => (v == null ? '' : `${fmtPerKm(v)} €/km`);
   const rows = [
-    ...(hasPurchase ? [[retired ? 'Depreciation (purchase − sale)' : 'Depreciation (estimated)', capital]] : []),
-    ['Charging', charging],
-    ['Expenses', expenses - income],
+    ...(hasPurchase ? [[retired ? t('Depreciation (purchase − sale)') : t('Depreciation (estimated)'), capital]] : []),
+    [t('Charging'), charging],
+    [t('Expenses'), expenses - income],
   ];
   const total = hasPurchase ? allIn : running;
   return (
     <>
       <div className="stat-sub" style={{ marginTop: 0, marginBottom: 14 }}>
-        {car.purchase_date ? `Owned ${fmtMonths(months)}${retired ? ' (sold)' : ''} · ` : ''}{km > 0 ? `${km.toLocaleString('de-DE')} km driven` : 'no distance recorded'}
+        {car.purchase_date ? `${t('Owned {time}', { time: fmtMonths(months) })}${retired ? ` ${t('(sold)')}` : ''} · ` : ''}{km > 0 ? t('{km} km driven', { km: km.toLocaleString('de-DE') }) : t('no distance recorded')}
       </div>
       <div className="tco-grid">
         <div>
-          <div className="tco-label">Running cost <span>charging + expenses</span></div>
+          <div className="tco-label">{t('Running cost')} <span>{t('charging + expenses')}</span></div>
           <div className="stat-value" style={{ color: 'var(--accent)' }}>{perKm(runningPerKm)}<span className="stat-unit">€ / 100 km</span></div>
           <div className="stat-sub">{sub(runningPerKm)}</div>
         </div>
         <div>
-          <div className="tco-label">All-in cost <span>{retired ? 'final' : 'estimated'}</span></div>
+          <div className="tco-label">{t('All-in cost')} <span>{retired ? t('final') : t('estimated')}</span></div>
           {hasPurchase ? (
             <>
               <div className="stat-value">{perKm(allInPerKm)}<span className="stat-unit">€ / 100 km</span></div>
-              <div className="stat-sub">{sub(allInPerKm)}{depreciationPerYear != null ? ` · ${fmtMoney0(depreciationPerYear)} € depreciation / year` : ''}</div>
+              <div className="stat-sub">{sub(allInPerKm)}{depreciationPerYear != null ? ` · ${t('{amount} € depreciation / year', { amount: fmtMoney0(depreciationPerYear) })}` : ''}</div>
             </>
           ) : (
-            <div className="stat-sub" style={{ marginTop: 0 }}>Add purchase price in car settings for all-in cost</div>
+            <div className="stat-sub" style={{ marginTop: 0 }}>{t('Add purchase price in car settings for all-in cost')}</div>
           )}
         </div>
         <div>
           {rows.map(([label, v]) => (
             <div key={label} className="tco-row"><span>{label}</span><span>{fmtMoney(v)} €</span></div>
           ))}
-          <div className="tco-row tco-total"><span>Total</span><span>{fmtMoney(total)} €</span></div>
+          <div className="tco-row tco-total"><span>{t('Total')}</span><span>{fmtMoney(total)} €</span></div>
           {estimate && (
             <div className="stat-sub" style={{ fontSize: 11.5 }}>
-              Purchase {fmtMoney0(car.purchase_price)} € · est. value {fmtMoney0(estimate.value)} € ({estimate.manual ? 'manual estimate' : `−${estimate.rate} % / year`})
+              {t('Purchase {price} € · est. value {value} €', { price: fmtMoney0(car.purchase_price), value: fmtMoney0(estimate.value) })} ({estimate.manual ? t('manual estimate') : t('−{rate} % / year', { rate: estimate.rate })})
             </div>
           )}
         </div>
@@ -60,7 +61,7 @@ function TcoCard({ tco, car, incomplete }) {
           ))}
         </div>
       )}
-      {incomplete && <div className="stat-sub" style={{ marginTop: 12, fontSize: 11.5 }}>Only the latest 500 charges/expenses are loaded — lifetime figures may be incomplete.</div>}
+      {incomplete && <div className="stat-sub" style={{ marginTop: 12, fontSize: 11.5 }}>{t('Only the latest 500 charges/expenses are loaded — lifetime figures may be incomplete.')}</div>}
     </>
   );
 }
@@ -196,15 +197,15 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
     && (() => { const r = getTimeframeRange(tf, fromDate, toDate); return r.from_date && r.from_date.slice(0, 10) > car.sale_date; })());
 
   if (!selectedCarId) return (
-    <div className="empty-state"><div className="empty-state-icon">🚗</div><div className="empty-state-text">No car selected. Add a car to get started.</div></div>
+    <div className="empty-state"><div className="empty-state-icon">🚗</div><div className="empty-state-text">{t('No car selected. Add a car to get started.')}</div></div>
   );
 
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <div className="section-title">{car ? `${car.name}` : 'Dashboard'}</div>
-          {car?.make && <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>{car.make} {car.model} · {car.battery_capacity} kWh battery</div>}
+          <div className="section-title">{car ? `${car.name}` : t('Dashboard')}</div>
+          {car?.make && <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>{car.make} {car.model} · {t('{kwh} kWh battery', { kwh: car.battery_capacity })}</div>}
         </div>
         <TimeframeBar value={tf} onChange={setTf} fromDate={fromDate} toDate={toDate} onFrom={setFromDate} onTo={setToDate} />
       </div>
@@ -213,11 +214,11 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
         <div className="retired-banner">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="10" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
           <span>
-            <strong>Retired on {fmtDay(car.sale_date)}</strong>
-            {tco.months != null && <> · owned {fmtMonths(tco.months)}</>}
+            <strong>{t('Retired on {date}', { date: fmtDay(car.sale_date) })}</strong>
+            {tco.months != null && <> · {t('owned {time}', { time: fmtMonths(tco.months) })}</>}
             {' · '}{tco.km.toLocaleString('de-DE')} km
-            {car.sale_price > 0 && <> · sold for {fmtMoney(car.sale_price)} €</>}
-            {afterRetirement && <><br />Showing range after retirement — select 'All' to see history.</>}
+            {car.sale_price > 0 && <> · {t('sold for {amount} €', { amount: fmtMoney(car.sale_price) })}</>}
+            {afterRetirement && <><br />{t("Showing range after retirement — select 'All' to see history.")}</>}
           </span>
         </div>
       )}
@@ -226,17 +227,17 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
         <>
           <div className="stats-grid stats-grid-5">
             <div className="stat-card">
-              <div className="stat-label">Avg. Consumption</div>
+              <div className="stat-label">{t('Avg. Consumption')}</div>
               <div className="stat-value" style={{ color: 'var(--accent)' }}>{stats.avgCons > 0 ? stats.avgCons.toFixed(1) : '—'}<span className="stat-unit">kWh/100km</span></div>
-              <div className="stat-sub">{stats.count} sessions in period</div>
+              <div className="stat-sub">{tn(stats.count, '{n} session in period', '{n} sessions in period')}</div>
             </div>
             <div className="stat-card">
-              <div className="stat-label">Distance recorded</div>
+              <div className="stat-label">{t('Distance recorded')}</div>
               <div className="stat-value">{stats.totalDist > 0 ? stats.totalDist.toLocaleString('de-DE') : '—'}<span className="stat-unit">km</span></div>
-              <div className="stat-sub">Odometer: {stats.maxOdo > 0 ? stats.maxOdo.toLocaleString('de-DE') + ' km' : '—'}</div>
+              <div className="stat-sub">{t('Odometer')}: {stats.maxOdo > 0 ? stats.maxOdo.toLocaleString('de-DE') + ' km' : '—'}</div>
             </div>
             <div className="stat-card">
-              <div className="stat-label">Total charged</div>
+              <div className="stat-label">{t('Total charged')}</div>
               <div className="stat-value">{stats.totalKwh.toFixed(1)}<span className="stat-unit">kWh</span></div>
               <div style={{ marginTop: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5 }}>
@@ -254,15 +255,15 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-label">Total cost</div>
+              <div className="stat-label">{t('Total cost')}</div>
               <div className="stat-value">{stats.totalCost.toFixed(2)}<span className="stat-unit">€</span></div>
-              <div className="stat-sub">avg {stats.avgPpkwh > 0 ? stats.avgPpkwh.toFixed(3) + ' €/kWh' : '—'}</div>
+              <div className="stat-sub">{t('avg')} {stats.avgPpkwh > 0 ? stats.avgPpkwh.toFixed(3) + ' €/kWh' : '—'}</div>
               {stats.costPer100km > 0 && <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--accent)', fontWeight: 600 }}>{stats.costPer100km.toFixed(2)} €/100km</div>}
             </div>
             <div className="stat-card">
-              <div className="stat-label">Expenses</div>
+              <div className="stat-label">{t('Expenses')}</div>
               <div className="stat-value">{fmtMoney(otherCosts.total)}<span className="stat-unit">€</span></div>
-              <div className="stat-sub">{otherCosts.count} expense{otherCosts.count !== 1 ? 's' : ''} in period</div>
+              <div className="stat-sub">{tn(otherCosts.count, '{n} expense in period', '{n} expenses in period')}</div>
               {otherCosts.byCategory.length > 0 && (
                 <div className="cost-cats">
                   {otherCosts.byCategory.map((c) => (
@@ -275,41 +276,41 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
 
           <div className="charts-grid">
             <div className="chart-card">
-              <div className="chart-card-header"><div className="chart-card-title">Consumption <span className="chart-card-unit">kWh/100 km</span></div></div>
+              <div className="chart-card-header"><div className="chart-card-title">{t('Consumption')} <span className="chart-card-unit">kWh/100 km</span></div></div>
               <div className="chart-canvas-wrap">
                 {chartData.labels.length > 0
                   ? <LineChart labels={chartData.labels} values={chartData.consData.map((v) => v ?? 0)} unit="kWh/100km" seasonal={true} />
-                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>Not enough odometer data</div></div>}
+                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>{t('Not enough odometer data')}</div></div>}
               </div>
             </div>
             <div className="chart-card">
-              <div className="chart-card-header"><div className="chart-card-title">kWh per CPO <span className="chart-card-unit">kWh</span></div></div>
+              <div className="chart-card-header"><div className="chart-card-title">{t('kWh per CPO')} <span className="chart-card-unit">kWh</span></div></div>
               <div className="chart-canvas-wrap">
                 {chartData.cpoLabels.length > 0
                   ? <BarChart labels={chartData.cpoLabels} values={chartData.cpoValues} unit="kWh" horizontal={true} colors={CPO_PALETTE.slice(0, chartData.cpoLabels.length)} />
-                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>No data</div></div>}
+                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>{t('No data')}</div></div>}
               </div>
             </div>
             <div className="chart-card">
-              <div className="chart-card-header"><div className="chart-card-title">Price per kWh <span className="chart-card-unit">€/kWh</span></div></div>
+              <div className="chart-card-header"><div className="chart-card-title">{t('Price per kWh')} <span className="chart-card-unit">€/kWh</span></div></div>
               <div className="chart-canvas-wrap">
                 {chartData.labels.length > 0
                   ? <LineChart labels={chartData.labels} values={chartData.priceData.map((v) => v ?? 0)} unit="€/kWh" color="#f97316" yMin={0} />
-                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>No price data</div></div>}
+                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>{t('No price data')}</div></div>}
               </div>
             </div>
             <div className="chart-card">
-              <div className="chart-card-header"><div className="chart-card-title">km driven <span className="chart-card-unit">per month</span></div></div>
+              <div className="chart-card-header"><div className="chart-card-title">{t('km driven')} <span className="chart-card-unit">{t('per month')}</span></div></div>
               <div className="chart-canvas-wrap">
                 {chartData.labels.length > 0
                   ? <BarChart labels={chartData.labels} values={chartData.kmData} unit="km" color="#22c55e" />
-                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>No odometer data</div></div>}
+                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>{t('No odometer data')}</div></div>}
               </div>
             </div>
           </div>
 
           <div className="stat-card" style={{ marginTop: 20 }}>
-            <div className="stat-label">Total cost of ownership</div>
+            <div className="stat-label">{t('Total cost of ownership')}</div>
             {tco && <TcoCard tco={tco} car={car} incomplete={charges.length >= 500 || expenses.length >= 500} />}
           </div>
         </>

@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 export function fmtKwh(v) { return (v / 100).toFixed(1); }
 export function fmtEur(v) { return (v / 100).toFixed(2); }
 export function fmtDate(s) {
@@ -42,6 +44,6 @@ export function fmtPer100km(eurPerKm) { return (eurPerKm * 100).toFixed(2); }
 export function fmtMonths(m) {
   if (m == null) return '—';
   const y = Math.floor(m / 12), mo = m % 12;
-  if (y === 0 && mo === 0) return '< 1 m';
-  return [y ? `${y} y` : '', mo ? `${mo} m` : ''].filter(Boolean).join(' ');
+  if (y === 0 && mo === 0) return t('< 1 m');
+  return [y ? t('{n} y', { n: y }) : '', mo ? t('{n} m', { n: mo }) : ''].filter(Boolean).join(' ');
 }

@@ -27,7 +27,7 @@ export function categoryBreakdown(expenses) {
   expenses.forEach((e) => { const k = catKey(e.category); by[k] = (by[k] || 0) + (isIncome(e) ? -1 : 1) * (e.amount || 0); });
   return Object.entries(by)
     .filter(([, amount]) => amount !== 0)
-    .map(([key, amount]) => ({ key, label: EXPENSE_CATEGORY_MAP[key].label, amount }))
+    .map(([key, amount]) => ({ key, get label() { return EXPENSE_CATEGORY_MAP[key].label; }, amount }))
     .sort((a, b) => b.amount - a.amount);
 }
 

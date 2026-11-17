@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { t } from '../i18n.js';
 
 function RoleBadge({ isAdmin }) {
   return (
@@ -9,7 +10,7 @@ function RoleBadge({ isAdmin }) {
       color: isAdmin ? 'white' : undefined,
       fontSize: 11,
     }}>
-      {isAdmin ? 'Admin' : 'User'}
+      {isAdmin ? t('Admin') : t('User')}
     </span>
   );
 }
@@ -43,16 +44,16 @@ export default function AdminView({ api, toast }) {
     try {
       const updated = await api.updateAdminSettings({ registration_enabled: !settings.registration_enabled });
       setSettings(updated);
-      toast('Settings saved.');
+      toast(t('Settings saved.'));
     } catch (e) { toast(e.message, 'error'); }
     setSaving(false);
   };
 
   const handleToggleAdmin = async (userId, username) => {
-    if (!confirm(`Toggle admin status for ${username}?`)) return;
+    if (!confirm(t('Toggle admin status for {name}?', { name: username }))) return;
     try {
       await api.toggleUserAdmin(userId);
-      toast('User admin status updated.');
+      toast(t('User admin status updated.'));
       loadUsers();
     } catch (e) {
       toast(e.message, 'error');
@@ -60,10 +61,10 @@ export default function AdminView({ api, toast }) {
   };
 
   const handleDeleteUser = async (userId, username) => {
-    if (!confirm(`Delete user ${username}? This will also delete all their cars, CPOs, and charges. This action cannot be undone!`)) return;
+    if (!confirm(t('Delete user {name}? This will also delete all their cars, CPOs, and charges. This action cannot be undone!', { name: username }))) return;
     try {
       await api.deleteUser(userId);
-      toast('User deleted.');
+      toast(t('User deleted.'));
       if (selectedUser?.id === userId) {
         setSelectedUser(null);
         setUserDetail(null);
@@ -92,21 +93,21 @@ export default function AdminView({ api, toast }) {
   return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>
       <div className="section-header">
-        <div className="section-title">Admin</div>
+        <div className="section-title">{t('Admin')}</div>
       </div>
 
       {/* Site Settings */}
       <div className="card">
-        <div className="card-header"><div className="card-title">Site Settings</div></div>
+        <div className="card-header"><div className="card-title">{t('Site Settings')}</div></div>
         <div className="card-body">
           {settings === null ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Loading…</div>
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>{t('Loading…')}</div>
           ) : (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
               <div>
-                <div style={{ fontWeight: 600, fontSize: 13 }}>Allow new registrations</div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>{t('Allow new registrations')}</div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
-                  When disabled, new users cannot sign up. The first-ever user can always register.
+                  {t('When disabled, new users cannot sign up. The first-ever user can always register.')}
                 </div>
               </div>
               <button
@@ -115,7 +116,7 @@ export default function AdminView({ api, toast }) {
                 disabled={saving}
                 style={{ whiteSpace: 'nowrap' }}
               >
-                {settings.registration_enabled ? 'Enabled' : 'Disabled'}
+                {settings.registration_enabled ? t('Enabled') : t('Disabled')}
               </button>
             </div>
           )}
@@ -125,22 +126,22 @@ export default function AdminView({ api, toast }) {
       {/* User Management */}
       <div className="card" style={{ marginTop: 16 }}>
         <div className="card-header">
-          <div className="card-title">Users</div>
+          <div className="card-title">{t('Users')}</div>
         </div>
         <div className="card-body">
           {loadingUsers ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Loading users…</div>
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>{t('Loading users…')}</div>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)' }}>
-                  <th style={{ padding: 8 }}>Username</th>
-                  <th style={{ padding: 8 }}>Email</th>
-                  <th style={{ padding: 8 }}>Cars</th>
-                  <th style={{ padding: 8 }}>CPOs</th>
-                  <th style={{ padding: 8 }}>Charges</th>
-                  <th style={{ padding: 8 }}>Role</th>
-                  <th style={{ padding: 8 }}>Actions</th>
+                  <th style={{ padding: 8 }}>{t('Username')}</th>
+                  <th style={{ padding: 8 }}>{t('Email')}</th>
+                  <th style={{ padding: 8 }}>{t('Cars')}</th>
+                  <th style={{ padding: 8 }}>{t('CPOs')}</th>
+                  <th style={{ padding: 8 }}>{t('Charges')}</th>
+                  <th style={{ padding: 8 }}>{t('Role')}</th>
+                  <th style={{ padding: 8 }}>{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -173,14 +174,14 @@ export default function AdminView({ api, toast }) {
                         onClick={() => handleToggleAdmin(user.id, user.username)}
                         style={{ fontSize: 11, marginRight: 4 }}
                       >
-                        {user.is_admin ? 'Remove Admin' : 'Make Admin'}
+                        {user.is_admin ? t('Remove Admin') : t('Make Admin')}
                       </button>
                       <button
                         className="btn btn-sm btn-ghost"
                         onClick={() => handleDeleteUser(user.id, user.username)}
                         style={{ fontSize: 11, color: 'var(--error)' }}
                       >
-                        Delete
+                        {t('Delete')}
                       </button>
                     </td>
                   </tr>
@@ -196,26 +197,26 @@ export default function AdminView({ api, toast }) {
         <div className="card" style={{ marginTop: 16 }}>
           <div className="card-header">
             <div className="card-title">
-              {userDetail.username}'s Resources
+              {t("{name}'s Resources", { name: userDetail.username })}
             </div>
           </div>
           <div className="card-body">
             {/* Cars */}
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
-                Cars ({userDetail.cars.length})
+                {t('Cars')} ({userDetail.cars.length})
               </div>
               {userDetail.cars.length === 0 ? (
-                <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No cars</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>{t('No cars')}</div>
               ) : (
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead>
                     <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)' }}>
-                      <th style={{ padding: 6 }}>Name</th>
-                      <th style={{ padding: 6 }}>Make</th>
-                      <th style={{ padding: 6 }}>Model</th>
-                      <th style={{ padding: 6 }}>Battery</th>
-                      <th style={{ padding: 6 }}>Odometer</th>
+                      <th style={{ padding: 6 }}>{t('Name')}</th>
+                      <th style={{ padding: 6 }}>{t('Make')}</th>
+                      <th style={{ padding: 6 }}>{t('Model')}</th>
+                      <th style={{ padding: 6 }}>{t('Battery')}</th>
+                      <th style={{ padding: 6 }}>{t('Odometer')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -236,16 +237,16 @@ export default function AdminView({ api, toast }) {
             {/* CPOs */}
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
-                CPOs ({userDetail.cpos.length})
+                {t('CPOs')} ({userDetail.cpos.length})
               </div>
               {userDetail.cpos.length === 0 ? (
-                <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No CPOs</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>{t('No CPOs')}</div>
               ) : (
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead>
                     <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)' }}>
-                      <th style={{ padding: 6 }}>Name</th>
-                      <th style={{ padding: 6 }}>Default Price</th>
+                      <th style={{ padding: 6 }}>{t('Name')}</th>
+                      <th style={{ padding: 6 }}>{t('Default Price')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -263,19 +264,19 @@ export default function AdminView({ api, toast }) {
             {/* Charges */}
             <div>
               <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
-                Recent Charges ({userDetail.charges.length})
+                {t('Recent Charges')} ({userDetail.charges.length})
               </div>
               {userDetail.charges.length === 0 ? (
-                <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No charges</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>{t('No charges')}</div>
               ) : (
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead>
                     <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)' }}>
-                      <th style={{ padding: 6 }}>Date</th>
-                      <th style={{ padding: 6 }}>Car</th>
-                      <th style={{ padding: 6 }}>CPO</th>
-                      <th style={{ padding: 6 }}>kWh</th>
-                      <th style={{ padding: 6 }}>Price</th>
+                      <th style={{ padding: 6 }}>{t('Date')}</th>
+                      <th style={{ padding: 6 }}>{t('Car')}</th>
+                      <th style={{ padding: 6 }}>{t('CPO')}</th>
+                      <th style={{ padding: 6 }}>{t('kWh')}</th>
+                      <th style={{ padding: 6 }}>{t('Price')}</th>
                     </tr>
                   </thead>
                   <tbody>

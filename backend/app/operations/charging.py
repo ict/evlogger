@@ -1,5 +1,6 @@
 import codecs
 import csv
+import io
 import re
 from datetime import UTC, datetime, timedelta
 from typing import BinaryIO
@@ -7,6 +8,7 @@ from typing import BinaryIO
 import bson
 import chardet
 import dateparser
+from bson.errors import InvalidId
 from pydantic import ValidationError
 
 import app.core
@@ -38,7 +40,7 @@ async def _check_plausible(
 
     try:
         cpo_id = bson.ObjectId(item.cpo_id)
-    except TypeError:
+    except (TypeError, InvalidId):
         msg = f"cpo_id '{item.cpo_id}' invalid"
         raise ValueError(msg) from None
     cpo = await get_collection(db, COLLECTION_CPOS).find_one({'_id': cpo_id})
@@ -138,11 +140,18 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
             if to_date or from_date:
                 msg = 'to_date and from_date cannot be used alongside timespan'
                 raise ValueError(msg)
+            if len(timespan) > 64:
+                msg = 'Timespan value is too long'
+                raise ValueError(msg)
             timespan_seconds = timeparse(timespan)
-            if not timespan_seconds:
+            if not timespan_seconds or timespan_seconds <= 0:
                 msg = f"Cannot parse timespan value '{timespan}'"
                 raise ValueError(msg)
-            date_start = datetime.now(UTC) - timedelta(seconds=timespan_seconds)
+            try:
+                date_start = datetime.now(UTC) - timedelta(seconds=timespan_seconds)
+            except OverflowError:
+                msg = f"Timespan value '{timespan}' is out of range"
+                raise ValueError(msg) from None
             filters['date']['$gte'] = date_start
         if from_date:
             if filters.get('date') is None:
@@ -240,12 +249,19 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
     async def csv_import(
         self, db: AsyncIOMotorClient, car: CarInDb, owner_id: str, csv_handle: BinaryIO, delim: str
     ) -> tuple[str, str]:
+        max_csv_bytes = 5 * 1024 * 1024
+        max_csv_rows = 10_000
+        if len(delim) != 1:
+            return 'format-error', 'Delimiter must be a single character'
+        raw = csv_handle.read(max_csv_bytes + 1)
+        if len(raw) > max_csv_bytes:
+            return 'format-error', 'CSV file exceeds maximum allowed size (5 MiB)'
         logs = []
-        charset = chardet.detect(csv_handle.read(1024 * 1024))
+        charset = chardet.detect(raw[: 1024 * 1024])
         logs.append(f'Charset detected: {charset}')
         dateparser_opts = {'DATE_ORDER': 'DMY', 'TIMEZONE': 'UTC', 'RETURN_AS_TIMEZONE_AWARE': True}
-        csv_handle.seek(0)
-        reader = csv.DictReader(codecs.iterdecode(csv_handle, charset['encoding'] or 'utf-8'), delimiter=delim)
+        stream = io.BytesIO(raw)
+        reader = csv.DictReader(codecs.iterdecode(stream, charset['encoding'] or 'utf-8'), delimiter=delim)
         fieldnames = list(reader.fieldnames or [])
         for req_field in ('date', 'kwh_charged', 'charge_type'):
             if req_field not in fieldnames:
@@ -260,6 +276,10 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
 
         for line in reader:
             entry_no += 1
+            if entry_no > max_csv_rows:
+                logs.append(f'Aborted: CSV exceeds maximum of {max_csv_rows} rows')
+                errors = True
+                break
             charged_str = line.get('kwh_charged', '')
             if ',' in charged_str:
                 # Replace comma with dot for decimal numbers on best efforts
@@ -279,6 +299,10 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
                 charged = int(round(charged * 100, 2))
             else:
                 charged = int(round(charged, 2))
+            if charged <= 0:
+                logs.append(f'Line {entry_no}: kwh_charged must be greater than zero: {charged_str}')
+                errors = True
+                continue
             line['kwh_charged'] = charged
 
             price_str = line.get('price_total')

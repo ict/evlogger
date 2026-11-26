@@ -33,13 +33,18 @@ def test_app():
     mock.close()
 
 
+def make_password(username: str) -> str:
+    return f'{username}-pass1234'
+
+
 def register_and_login(test_app, username):
+    password = make_password(username)
     # register the user
-    response = test_app.post('/users/register', json={'username': username, 'password': username})
+    response = test_app.post('/users/register', json={'username': username, 'password': password})
     assert response.status_code == 200, response.content
 
     # get auth token
-    response = test_app.post('/users/token', data={'username': username, 'password': username})
+    response = test_app.post('/users/token', data={'username': username, 'password': password})
     assert response.status_code == 200, response.content
     response_data = response.json()
     token = response_data['access_token']

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from app.models.helpers import DbIdMixin
 
@@ -22,10 +22,18 @@ class UserInDb(UserWithPasswordHash, DbIdMixin):
 
 
 class UserRegister(BaseModel):
-    username: str
-    password: str
-    email: str | None = None
-    full_name: str | None = None
+    username: str = Field(..., min_length=1, max_length=64)
+    password: str = Field(..., min_length=8, max_length=72)
+    email: str | None = Field(default=None, max_length=254)
+    full_name: str | None = Field(default=None, max_length=120)
+
+    @field_validator('password')
+    @classmethod
+    def validate_password_bytes(cls, value: str) -> str:
+        if len(value.encode('utf-8')) > 72:
+            msg = 'Password must be at most 72 bytes'
+            raise ValueError(msg)
+        return value
 
 
 class Token(BaseModel):
@@ -34,11 +42,11 @@ class Token(BaseModel):
 
 
 class TokenData(BaseModel):
-    username: str | None = None
+    user_id: str | None = None
 
 
 class ApiTokenCreate(BaseModel):
-    name: str
+    name: str = Field(..., min_length=1, max_length=100)
     expires_at: datetime | None = None
 
 

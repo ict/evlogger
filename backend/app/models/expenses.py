@@ -30,7 +30,7 @@ class Expense(BaseModel):
     category: ExpenseCategory
     kind: ExpenseKind = ExpenseKind.expense
     amount: int = Field(..., gt=0, description='Amount in 1/100s of currency (e.g. cents)')
-    note: str | None = None
+    note: str | None = Field(default=None, max_length=1000)
 
 
 class ExpenseInDb(Expense, DbIdMixin):

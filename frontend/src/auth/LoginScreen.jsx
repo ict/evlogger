@@ -124,11 +124,11 @@ function RegisterStep1({ onDone, onBack }) {
       </div>
       <div className="form-group">
         <label className="form-label">{t('Password')} <span style={{ color: 'var(--red)' }}>*</span></label>
-        <input className="form-input" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <input className="form-input" type="password" placeholder="••••••••" minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} required />
       </div>
       <div className="form-group">
         <label className="form-label">{t('Confirm password')} <span style={{ color: 'var(--red)' }}>*</span></label>
-        <input className="form-input" type="password" placeholder="••••••••" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+        <input className="form-input" type="password" placeholder="••••••••" minLength={8} maxLength={72} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
       </div>
       <div className="form-group">
         <label className="form-label">{t('Full name')} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>{t('(optional)')}</span></label>

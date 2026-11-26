@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
+from pymongo.errors import DuplicateKeyError
 from starlette import status
 
 from app.core import config
@@ -18,13 +19,14 @@ from app.models.users import (
     UserRegister,
     UserWithPasswordHash,
 )
-from app.operations.site_settings import get_site_settings
+from app.operations.site_settings import claim_bootstrap, get_site_settings
 from app.operations.users import ApiTokenCrudOp, UserCrudOp
 from app.util.auth import (
     authenticate_user,
     create_access_token,
     generate_api_token,
-    get_current_user,
+    get_current_active_user,
+    get_current_session_user,
     get_password_hash,
 )
 
@@ -34,23 +36,23 @@ DBDepends = Depends(get_database)
 
 
 @router.get('/users/me', tags=['Users'])
-async def read_users_me(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+async def read_users_me(current_user: Annotated[UserInDb, Depends(get_current_active_user)]) -> User:
     return current_user
 
 
 @router.post('/users/token', response_model=Token)
 async def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: AsyncIOMotorClient = DBDepends):
-    user: UserInDb = await UserCrudOp.get_by_property(db, 'username', form_data.username)
-    if not user:
-        raise HTTPException(status_code=400, detail='Incorrect username or password')
+    user: UserInDb | None = await UserCrudOp.get_by_property(db, 'username', form_data.username)
     if not authenticate_user(user, form_data.password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail='Incorrect username or password',
             headers={'WWW-Authenticate': 'Bearer'},
         )
+    if user.disabled:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Inactive user')
     access_token_expires = timedelta(minutes=config.API_ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(data={'sub': user.username}, expires_delta=access_token_expires)
+    access_token = create_access_token(data={'sub': user.id}, expires_delta=access_token_expires)
     return {'access_token': access_token, 'token_type': 'bearer'}
 
 
@@ -58,7 +60,7 @@ async def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: 
 async def register(user_data: UserRegister, db: AsyncIOMotorClient = DBDepends) -> User:
     exists_exception = HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, 'Username or email address already in use')
     first_user = await UserCrudOp.list(db, limit=1)
-    is_bootstrap = not first_user
+    is_bootstrap = (not first_user) and await claim_bootstrap(db)
     is_admin = is_bootstrap
 
     if not is_bootstrap:
@@ -68,9 +70,10 @@ async def register(user_data: UserRegister, db: AsyncIOMotorClient = DBDepends) 
     existing = await UserCrudOp.get_by_property(db, 'username', user_data.username)
     if existing:
         raise exists_exception
-    existing = await UserCrudOp.get_by_property(db, 'email', user_data.email)
-    if existing and user_data.email is not None:
-        raise exists_exception
+    if user_data.email is not None:
+        existing = await UserCrudOp.get_by_property(db, 'email', user_data.email)
+        if existing:
+            raise exists_exception
 
     new_user = UserWithPasswordHash(
         username=user_data.username,
@@ -80,24 +83,30 @@ async def register(user_data: UserRegister, db: AsyncIOMotorClient = DBDepends) 
         is_admin=is_admin,
         password_hash=get_password_hash(user_data.password),
     )
-    user = await UserCrudOp.create(db, new_user)
+    try:
+        user = await UserCrudOp.create(db, new_user)
+    except DuplicateKeyError:
+        raise exists_exception from None
     return user
 
 
 @router.post('/users/api-tokens', response_model=ApiTokenCreated, tags=['Users'])
 async def create_api_token(
     body: ApiTokenCreate,
-    current_user: Annotated[UserInDb, Depends(get_current_user)],
+    current_user: Annotated[UserInDb, Depends(get_current_session_user)],
     db: AsyncIOMotorClient = DBDepends,
 ) -> ApiTokenCreated:
     raw, token_hash, preview = generate_api_token()
+    expires_at = body.expires_at
+    if expires_at is not None and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
     new_token = ApiToken(
         name=body.name,
         owner_id=current_user.id,
         token_hash=token_hash,
         preview=preview,
         created_at=datetime.now(UTC),
-        expires_at=body.expires_at,
+        expires_at=expires_at,
     )
     created = await ApiTokenCrudOp.create(db, new_token)
     return ApiTokenCreated(
@@ -113,7 +122,7 @@ async def create_api_token(
 
 @router.get('/users/api-tokens', response_model=list[ApiTokenPublic], tags=['Users'])
 async def list_api_tokens(
-    current_user: Annotated[UserInDb, Depends(get_current_user)],
+    current_user: Annotated[UserInDb, Depends(get_current_session_user)],
     db: AsyncIOMotorClient = DBDepends,
 ) -> list[ApiTokenPublic]:
     tokens = await ApiTokenCrudOp.list(db, limit=100, owner_id=current_user.id)
@@ -133,7 +142,7 @@ async def list_api_tokens(
 @router.delete('/users/api-tokens/{token_id}', tags=['Users'])
 async def delete_api_token(
     token_id: str,
-    current_user: Annotated[UserInDb, Depends(get_current_user)],
+    current_user: Annotated[UserInDb, Depends(get_current_session_user)],
     db: AsyncIOMotorClient = DBDepends,
 ):
     deleted = await ApiTokenCrudOp.delete_by_id(db, token_id, owner_id=current_user.id)

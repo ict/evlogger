@@ -11,6 +11,7 @@ from app.core.config import (
     COLLECTION_CARS,
     COLLECTION_CHARGES,
     COLLECTION_CPOS,
+    COLLECTION_EXPENSES,
     COLLECTION_USERS,
 )
 from app.core.db import AsyncIOMotorClient, get_database
@@ -174,6 +175,7 @@ async def delete_user(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Cannot delete the last admin')
     await asyncio.gather(
         get_collection(db, COLLECTION_CHARGES).delete_many({'owner_id': user_id}),
+        get_collection(db, COLLECTION_EXPENSES).delete_many({'owner_id': user_id}),
         get_collection(db, COLLECTION_CARS).delete_many({'owner_id': user_id}),
         get_collection(db, COLLECTION_CPOS).delete_many({'owner_id': user_id}),
         get_collection(db, COLLECTION_API_TOKENS).delete_many({'owner_id': user_id}),

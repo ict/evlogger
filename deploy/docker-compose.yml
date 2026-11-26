@@ -1,7 +1,7 @@
 # EVLogger behind Caddy with automatic HTTPS.
 #   cp .env.example .env    # set EVLOGGER_DOMAIN and API_SECRET_KEY
 #   docker compose up -d --build
-# Only Caddy publishes ports; the API and MongoDB stay on the internal network.
+# Only Caddy publishes ports; the API and MongoDB stay on an isolated internal-only network.
 name: evlogger
 
 services:
@@ -20,6 +20,14 @@ services:
       - caddy_config:/config
     depends_on:
       - frontend
+    networks:
+      - edge
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
     restart: unless-stopped
 
   frontend:
@@ -30,6 +38,20 @@ services:
       - "80"
     depends_on:
       - api
+    networks:
+      - edge
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+      - /config
+      - /data
+      - /tmp
     restart: unless-stopped
 
   api:
@@ -44,15 +66,34 @@ services:
       API_ALGORITHM: HS256
       API_ACCESS_TOKEN_EXPIRE_MINUTES: 129600 # 90 days
       API_ROOT_PATH: /api
+      ENABLE_DOCS: ${ENABLE_DOCS:-false}
     depends_on:
       - mongo
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
 
   mongo:
     image: mongo:9.0 # pinned: upgrade MongoDB one major at a time
     volumes:
       - mongo_data:/data/db
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
+
+networks:
+  edge:
+  internal:
+    internal: true
 
 volumes:
   mongo_data:

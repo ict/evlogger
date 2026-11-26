@@ -3,6 +3,7 @@ from typing import Generic, TypeVar
 
 import bson
 from bson.codec_options import CodecOptions, TypeCodec, TypeRegistry
+from bson.errors import InvalidId
 from pydantic import BaseModel
 
 import app.core
@@ -55,7 +56,7 @@ class CRUDBase(Generic[InCls, DbCls]):
     async def get_by_id(self, db: AsyncIOMotorClient, by_id: str, owner_id: str | None = None) -> DbCls | None:
         try:
             object_id = bson.ObjectId(by_id)
-        except TypeError:
+        except (TypeError, InvalidId):
             return None
         if owner_id is not None:
             res = await get_collection(db, self.collection).find_one({'_id': object_id, 'owner_id': owner_id})
@@ -105,12 +106,14 @@ class CRUDBase(Generic[InCls, DbCls]):
         return await self.get_by_id(db, result.inserted_id)
 
     async def delete_by_id(self, db: AsyncIOMotorClient, by_id: str, owner_id: str | None = None) -> bool:
+        try:
+            object_id = bson.ObjectId(by_id)
+        except (TypeError, InvalidId):
+            return False
         if owner_id is not None:
-            res = await get_collection(db, self.collection).delete_one(
-                {'_id': bson.ObjectId(by_id), 'owner_id': owner_id}
-            )
+            res = await get_collection(db, self.collection).delete_one({'_id': object_id, 'owner_id': owner_id})
         else:
-            res = await get_collection(db, self.collection).delete_one({'_id': bson.ObjectId(by_id)})
+            res = await get_collection(db, self.collection).delete_one({'_id': object_id})
         return res.deleted_count > 0
 
     async def update_by_id(

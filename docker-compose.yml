@@ -15,15 +15,28 @@ services:
       API_ROOT_PATH: /api
     depends_on:
       - mongo
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
 
   mongo:
     image: mongo:9.0
-    # No authentication: keep it off the network. Uncomment to inspect it locally with mongosh/Compass.
+    # No authentication: isolated on the internal-only network. Uncomment ports to inspect locally.
     # ports:
     #   - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   frontend:
@@ -34,7 +47,26 @@ services:
       - "127.0.0.1:8080:80"
     depends_on:
       - api
+    networks:
+      - edge
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+      - /config
+      - /data
+      - /tmp
     restart: unless-stopped
+
+networks:
+  edge:
+  internal:
+    internal: true
 
 volumes:
   mongo_data:

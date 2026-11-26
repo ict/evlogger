@@ -23,6 +23,9 @@ if API_SECRET_KEY in _PUBLIC_EXAMPLE_KEYS or len(API_SECRET_KEY) < 32:
         'API_SECRET_KEY is a public example or shorter than 32 chars; generate one: openssl rand -hex 32'
     )
 API_ALGORITHM = config('API_ALGORITHM', str)
+_ALLOWED_JWT_ALGORITHMS = {'HS256', 'HS384', 'HS512'}
+if API_ALGORITHM not in _ALLOWED_JWT_ALGORITHMS:
+    raise RuntimeError(f'Unsupported API_ALGORITHM {API_ALGORITHM!r}; allowed: {sorted(_ALLOWED_JWT_ALGORITHMS)}')
 API_ACCESS_TOKEN_EXPIRE_MINUTES = config('API_ACCESS_TOKEN_EXPIRE_MINUTES', int)  # infinity
 
 DATABASE_NAME = 'chargelogger'
@@ -37,5 +40,8 @@ COLLECTION_SITE_SETTINGS = 'site_settings'
 # Long-lived personal access tokens issued by users to authenticate API clients.
 API_TOKEN_PREFIX = 'clk_'
 
-ALLOWED_HOSTS = '*'
+# Comma-separated list of allowed CORS origins (empty = same-origin only, recommended behind Caddy).
+_raw_origins = config('ALLOWED_ORIGINS', default='')
+ALLOWED_ORIGINS = [origin.strip() for origin in _raw_origins.split(',') if origin.strip()]
+ENABLE_DOCS = config('ENABLE_DOCS', cast=bool, default=True)
 PROJECT_NAME = 'EVLogger'

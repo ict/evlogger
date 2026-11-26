@@ -5,7 +5,7 @@ import uvicorn
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
-from app.core.config import ALLOWED_HOSTS, PROJECT_NAME
+from app.core.config import ALLOWED_ORIGINS, ENABLE_DOCS, PROJECT_NAME
 from app.core.db import close_mongo_connection, connect_to_mongo
 from app.routes.admin import router as admin_router
 from app.routes.cars import router as car_router
@@ -22,18 +22,23 @@ async def lifespan(_app: FastAPI):
     await close_mongo_connection()
 
 
-app = FastAPI(title=PROJECT_NAME, root_path=os.environ.get('API_ROOT_PATH', ''), lifespan=lifespan)
-
-if not ALLOWED_HOSTS:
-    ALLOWED_HOSTS = ['*']
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ALLOWED_HOSTS,
-    allow_credentials=True,
-    allow_methods=['*'],
-    allow_headers=['*'],
+app = FastAPI(
+    title=PROJECT_NAME,
+    root_path=os.environ.get('API_ROOT_PATH', ''),
+    docs_url='/docs' if ENABLE_DOCS else None,
+    redoc_url='/redoc' if ENABLE_DOCS else None,
+    openapi_url='/openapi.json' if ENABLE_DOCS else None,
+    lifespan=lifespan,
 )
+
+if ALLOWED_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=ALLOWED_ORIGINS,
+        allow_credentials=False,
+        allow_methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+        allow_headers=['Authorization', 'Content-Type'],
+    )
 
 app.include_router(admin_router)
 app.include_router(car_router, prefix='/car', tags=['Cars'])

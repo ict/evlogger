@@ -1,20 +1,7 @@
 from starlette import status
 
 from app.models.charging import Car
-
-
-def register_and_login(test_app, username):
-    # register the user
-    response = test_app.post('/users/register', json={'username': username, 'password': username})
-    assert response.status_code == 200, response.content
-
-    # get auth token
-    response = test_app.post('/users/token', data={'username': username, 'password': username})
-    assert response.status_code == 200, response.content
-    response_data = response.json()
-    token = response_data['access_token']
-    assert token
-    return token
+from tests.conftest import register_and_login
 
 
 def test_unauthenticated_list(test_app):

@@ -18,8 +18,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 COPY ../app /code/app
 
+# Run as an unprivileged user
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid appuser --shell /usr/sbin/nologin --no-create-home appuser
+
 # Place executables in the environment at the front of the path
 ENV PATH="/code/.venv/bin:$PATH"
+
+USER appuser
 
 # Reset the entrypoint, don't invoke `uv`
 ENTRYPOINT []

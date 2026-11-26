@@ -8,9 +8,14 @@
 	@outside not remote_ip {$EVLOGGER_ALLOWED_IPS}
 	respond @outside "Forbidden" 403
 
+	request_body {
+		max_size 6MB
+	}
+
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
 		Referrer-Policy same-origin
 		-Server
 	}

@@ -8,9 +8,9 @@ from app.models.helpers import DbIdMixin
 
 
 class Car(BaseModel):
-    name: str
-    make: str | None = None
-    model: str | None = None
+    name: str = Field(..., min_length=1, max_length=100)
+    make: str | None = Field(default=None, max_length=100)
+    model: str | None = Field(default=None, max_length=100)
     color: Color = 'black'
     odometer: int = 0
     battery_capacity: int = Field(..., description='Battery capacity in kWh')
@@ -40,7 +40,7 @@ class CarInDb(Car, DbIdMixin):
 
 
 class CPO(BaseModel):
-    name: str
+    name: str = Field(..., min_length=1, max_length=100)
     default_price: int = Field(..., description='Default price of one kWh in 1/100s of currency (e.g. cents)')
     archived: bool = Field(False, description='Hidden from pickers; kept because charges reference it')
 
@@ -60,17 +60,17 @@ class Charge(BaseModel):
     car_name: str | None = None
     car_odometer: int | None = None
     car_soc_after: int | None = Field(description='SoC of battery after charge', ge=0, le=100, default=None)
-    kwh_charged: int = Field(..., description='Amount of kWh charged in 1/100s of a kWh')
+    kwh_charged: int = Field(..., gt=0, description='Amount of kWh charged in 1/100s of a kWh')
     cpo_id: str
     cpo_name: str | None = None
     price_total: int | None = Field(description='Total amount paid in 1/100s of currency (e.g. cents)', default=None)
     charge_type: ChargeTypeEnum = Field(..., description='The type of charge, either AC (Wallbox, Wallplug) or DC')
-    note: str | None = None
+    note: str | None = Field(default=None, max_length=1000)
 
     @computed_field
     @property
     def price_per_kwh(self) -> int:
-        if self.price_total is None:
+        if self.price_total is None or self.kwh_charged <= 0:
             return 0
         return round(self.price_total / (self.kwh_charged / 100))
 

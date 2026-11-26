@@ -1,6 +1,6 @@
 from starlette import status
 
-from tests.conftest import register_and_login
+from tests.conftest import make_password, register_and_login
 
 
 def _create_car(test_app, headers, name='Car 1'):
@@ -111,7 +111,7 @@ def test_admin_user_management(test_app):
 
 
 def _login(test_app, username):
-    response = test_app.post('/users/token', data={'username': username, 'password': username})
+    response = test_app.post('/users/token', data={'username': username, 'password': make_password(username)})
     assert response.status_code == 200, response.content
     return response.json()['access_token']
 

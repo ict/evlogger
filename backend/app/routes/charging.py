@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, UploadFile
+from fastapi import APIRouter, Depends, Query, UploadFile
 from fastapi.exceptions import HTTPException
 from starlette.status import (
     HTTP_201_CREATED,
@@ -26,9 +26,9 @@ UserDepends = Depends(get_current_active_user)
 
 @router.get('/')
 async def list_charges(
-    limit: int = 20,
-    offset: int = 0,
-    timespan: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    timespan: Annotated[str | None, Query(max_length=64)] = None,
     from_date: datetime | None = None,
     to_date: datetime | None = None,
     db: AsyncIOMotorClient = DBDepend,
@@ -102,7 +102,7 @@ async def car_from_id(car_id: str, db: AsyncIOMotorClient = DBDepend, user: User
 async def csv_import(
     csv_file: UploadFile,
     car: Annotated[CarInDb, Depends(car_from_id)],
-    delimiter: str = ',',
+    delimiter: Annotated[str, Query(min_length=1, max_length=1)] = ',',
     db: AsyncIOMotorClient = DBDepend,
     user: UserInDb = UserDepends,
 ) -> SimpleActionResult:

@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 from fastapi.exceptions import HTTPException
 from starlette.status import HTTP_201_CREATED, HTTP_204_NO_CONTENT, HTTP_400_BAD_REQUEST
 
@@ -16,7 +18,10 @@ UserDepends = Depends(get_current_active_user)
 
 @router.get('/')
 async def list_cars(
-    limit: int = 20, offset: int = 0, db: AsyncIOMotorClient = DBDepend, user: UserInDb = UserDepends
+    limit: Annotated[int, Query(ge=1, le=500)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    db: AsyncIOMotorClient = DBDepend,
+    user: UserInDb = UserDepends,
 ) -> list[CarInDb]:
     cars = await CarCRUD.list(db, limit, offset, str(user.id))
     return cars

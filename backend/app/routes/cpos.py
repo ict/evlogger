@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 from fastapi.exceptions import HTTPException
 from starlette.status import HTTP_204_NO_CONTENT
 
@@ -17,8 +19,8 @@ UserDepends = Depends(get_current_active_user)
 
 @router.get('/')
 async def list_cpos(
-    limit: int = 20,
-    offset: int = 0,
+    limit: Annotated[int, Query(ge=1, le=500)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
     include_archived: bool = False,
     db: AsyncIOMotorClient = DBDepend,
     user: UserInDb = UserDepends,

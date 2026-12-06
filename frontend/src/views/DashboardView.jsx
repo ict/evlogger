@@ -4,13 +4,32 @@ import TimeframeBar from '../components/TimeframeBar.jsx';
 import LineChart from '../components/charts/LineChart.jsx';
 import BarChart from '../components/charts/BarChart.jsx';
 import { CategoryChip } from '../components/icons.jsx';
-import { getTimeframeRange, fmtMoney, fmtMoney0, fmtPerKm, fmtPer100km, fmtMonths, fmtDay } from '../format.js';
-import { computeTco, expensesInRange, sumCharging, sumExpenses, sumIncome, categoryBreakdown, isIncome } from '../costs.js';
+import { getTimeframeRange, fmtInt, fmtMoney, fmtMoney0, fmtPerKm, fmtPer100km, fmtMonths, fmtDay } from '../format.js';
+import { computeTco, expensesInRange, sumCharging, netExpenses, categoryBreakdown, isIncome } from '../costs.js';
 import { t, tn } from '../i18n.js';
 import { consumptionSegments, summarizeSegments, summarizeSegmentsBy, pricePerKwh } from '../consumption.js';
 import { monthKey } from '../period.js';
 
-const CPO_PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899', '#14b8a6', '#a855f7'];
+import { SERIES, CPO_PALETTE } from '../components/charts/colors.js';
+
+function ChartCard({ title, unit, empty, children }) {
+  return (
+    <div className="chart-card">
+      <div className="chart-card-header"><div className="chart-card-title">{title} <span className="chart-card-unit">{unit}</span></div></div>
+      <div className="chart-canvas-wrap">
+        {empty
+          ? <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>{empty}</div></div>
+          : children}
+      </div>
+    </div>
+  );
+}
+
+// Share of AC and DC energy in %
+function acDcShare(acKwh, dcKwh) {
+  const total = acKwh + dcKwh;
+  return total > 0 ? { ac: acKwh / total * 100, dc: dcKwh / total * 100 } : { ac: 0, dc: 0 };
+}
 
 function TcoCard({ tco, car, incomplete }) {
   const { retired, hasPurchase, charging, expenses, income, byCategory, capital, estimate, km, running, allIn, runningPerKm, allInPerKm, months, depreciationPerYear } = tco;
@@ -25,7 +44,7 @@ function TcoCard({ tco, car, incomplete }) {
   return (
     <>
       <div className="stat-sub" style={{ marginTop: 0, marginBottom: 14 }}>
-        {car.purchase_date ? `${t('Owned {time}', { time: fmtMonths(months) })}${retired ? ` ${t('(sold)')}` : ''} · ` : ''}{km > 0 ? t('{km} km driven', { km: km.toLocaleString('de-DE') }) : t('no distance recorded')}
+        {car.purchase_date ? `${t('Owned {time}', { time: fmtMonths(months) })}${retired ? ` ${t('(sold)')}` : ''} · ` : ''}{km > 0 ? t('{km} km driven', { km: fmtInt(km) }) : t('no distance recorded')}
       </div>
       <div className="tco-grid">
         <div>
@@ -72,28 +91,30 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
   const [tfCharges, setTfCharges] = useState([]);
   const [tfLoading, setTfLoading] = useState(false);
 
+  // One range per timeframe selection, shared by the charge fetch, the expense filter and the retirement check
+  const range = useMemo(() => getTimeframeRange(tf, fromDate, toDate), [tf, fromDate, toDate]);
+
   useEffect(() => {
     if (!api || !selectedCarId) return;
-    const range = getTimeframeRange(tf, fromDate, toDate);
     setTfLoading(true);
-    api.getCharges(range)
-      .then((all) => setTfCharges((all || []).filter((c) => c.car_id === selectedCarId)))
+    api.getCharges({ ...range, car_id: selectedCarId })
+      .then((list) => setTfCharges(list || []))
       .catch(() => {})
       .finally(() => setTfLoading(false));
-  }, [api, tf, fromDate, toDate, selectedCarId]);
+  }, [api, range, selectedCarId]);
 
   const car = cars.find((c) => c.id === selectedCarId);
 
   // Expenses within the selected range (client-side, from App-level expenses)
   const rangeExpenses = useMemo(
-    () => expensesInRange(expenses, selectedCarId, getTimeframeRange(tf, fromDate, toDate)),
-    [expenses, selectedCarId, tf, fromDate, toDate],
+    () => expensesInRange(expenses, selectedCarId, range),
+    [expenses, selectedCarId, range],
   );
-  // Net of income (sold tires, refunds)
-  const otherCosts = useMemo(() => {
-    const income = sumIncome(rangeExpenses);
-    return { total: sumExpenses(rangeExpenses) - income, count: rangeExpenses.filter((e) => !isIncome(e)).length, byCategory: categoryBreakdown(rangeExpenses) };
-  }, [rangeExpenses]);
+  const otherCosts = useMemo(() => ({
+    total: netExpenses(rangeExpenses),
+    count: rangeExpenses.filter((e) => !isIncome(e)).length,
+    byCategory: categoryBreakdown(rangeExpenses),
+  }), [rangeExpenses]);
   const tco = useMemo(() => (car ? computeTco(car, charges, expenses) : null), [car, charges, expenses]);
   // Segments between consecutive charges in the range; distance, consumption and cost per km all come from these
   const segments = useMemo(() => consumptionSegments(tfCharges, car?.battery_capacity), [tfCharges, car?.battery_capacity]);
@@ -155,9 +176,10 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
     };
   }, [tfCharges, segments]);
 
+  const share = acDcShare(stats.acKwh, stats.dcKwh);
+
   // Retired car whose selected range lies entirely after the sale: nothing to show
-  const afterRetirement = !!(car?.retired && car.sale_date && tf !== 'All'
-    && (() => { const r = getTimeframeRange(tf, fromDate, toDate); return r.from_date && r.from_date.slice(0, 10) > car.sale_date; })());
+  const afterRetirement = !!(car?.retired && car.sale_date && range.from_date && range.from_date.slice(0, 10) > car.sale_date);
 
   if (!selectedCarId) return (
     <div className="empty-state"><div className="empty-state-icon">🚗</div><div className="empty-state-text">{t('No car selected. Add a car to get started.')}</div></div>
@@ -179,7 +201,7 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
           <span>
             <strong>{t('Retired on {date}', { date: fmtDay(car.sale_date) })}</strong>
             {tco.months != null && <> · {t('owned {time}', { time: fmtMonths(tco.months) })}</>}
-            {' · '}{tco.km.toLocaleString('de-DE')} km
+            {' · '}{fmtInt(tco.km)} km
             {car.sale_price > 0 && <> · {t('sold for {amount} €', { amount: fmtMoney(car.sale_price) })}</>}
             {afterRetirement && <><br />{t("Showing range after retirement — select 'All' to see history.")}</>}
           </span>
@@ -196,20 +218,20 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
             </div>
             <div className="stat-card">
               <div className="stat-label">{t('Distance recorded')}</div>
-              <div className="stat-value">{stats.totalDist > 0 ? stats.totalDist.toLocaleString('de-DE') : '—'}<span className="stat-unit">km</span></div>
-              <div className="stat-sub">{t('Odometer')}: {stats.maxOdo > 0 ? stats.maxOdo.toLocaleString('de-DE') + ' km' : '—'}</div>
+              <div className="stat-value">{stats.totalDist > 0 ? fmtInt(stats.totalDist) : '—'}<span className="stat-unit">km</span></div>
+              <div className="stat-sub">{t('Odometer')}: {stats.maxOdo > 0 ? fmtInt(stats.maxOdo) + ' km' : '—'}</div>
             </div>
             <div className="stat-card">
               <div className="stat-label">{t('Total charged')}</div>
               <div className="stat-value">{stats.totalKwh.toFixed(1)}<span className="stat-unit">kWh</span></div>
               <div style={{ marginTop: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5 }}>
-                  <span style={{ color: '#0369a1', fontWeight: 600 }}>AC {(stats.acKwh + stats.dcKwh) > 0 ? (stats.acKwh / (stats.acKwh + stats.dcKwh) * 100).toFixed(0) : 0}%</span>
-                  <span style={{ color: '#b45309', fontWeight: 600 }}>DC {(stats.acKwh + stats.dcKwh) > 0 ? (stats.dcKwh / (stats.acKwh + stats.dcKwh) * 100).toFixed(0) : 0}%</span>
+                  <span style={{ color: 'var(--badge-ac-fg)', fontWeight: 600 }}>AC {share.ac.toFixed(0)}%</span>
+                  <span style={{ color: 'var(--badge-dc-fg)', fontWeight: 600 }}>DC {share.dc.toFixed(0)}%</span>
                 </div>
                 <div style={{ height: 5, borderRadius: 3, overflow: 'hidden', background: 'var(--bg)', display: 'flex' }}>
-                  <div style={{ background: '#0ea5e9', height: '100%', width: `${(stats.acKwh + stats.dcKwh) > 0 ? stats.acKwh / (stats.acKwh + stats.dcKwh) * 100 : 0}%` }}></div>
-                  <div style={{ background: '#f59e0b', height: '100%', flex: 1 }}></div>
+                  <div style={{ background: 'var(--ac)', height: '100%', width: `${share.ac}%` }}></div>
+                  <div style={{ background: 'var(--dc)', height: '100%', flex: 1 }}></div>
                 </div>
                 <div style={{ display: 'flex', fontSize: 11, color: 'var(--text-muted)', justifyContent: 'space-between', marginTop: 4 }}>
                   <span>{stats.acKwh.toFixed(1)} kWh</span>
@@ -238,38 +260,18 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
           </div>
 
           <div className="charts-grid">
-            <div className="chart-card">
-              <div className="chart-card-header"><div className="chart-card-title">{t('Consumption')} <span className="chart-card-unit">kWh/100 km</span></div></div>
-              <div className="chart-canvas-wrap">
-                {chartData.labels.length > 0
-                  ? <LineChart labels={chartData.labels} values={chartData.consData.map((v) => v ?? 0)} unit="kWh/100km" seasonal={true} />
-                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>{t('Not enough odometer data')}</div></div>}
-              </div>
-            </div>
-            <div className="chart-card">
-              <div className="chart-card-header"><div className="chart-card-title">{t('kWh per CPO')} <span className="chart-card-unit">kWh</span></div></div>
-              <div className="chart-canvas-wrap">
-                {chartData.cpoLabels.length > 0
-                  ? <BarChart labels={chartData.cpoLabels} values={chartData.cpoValues} unit="kWh" horizontal={true} colors={CPO_PALETTE.slice(0, chartData.cpoLabels.length)} />
-                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>{t('No data')}</div></div>}
-              </div>
-            </div>
-            <div className="chart-card">
-              <div className="chart-card-header"><div className="chart-card-title">{t('Price per kWh')} <span className="chart-card-unit">€/kWh</span></div></div>
-              <div className="chart-canvas-wrap">
-                {chartData.labels.length > 0
-                  ? <LineChart labels={chartData.labels} values={chartData.priceData.map((v) => v ?? 0)} unit="€/kWh" color="#f97316" yMin={0} />
-                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>{t('No price data')}</div></div>}
-              </div>
-            </div>
-            <div className="chart-card">
-              <div className="chart-card-header"><div className="chart-card-title">{t('km driven')} <span className="chart-card-unit">{t('per month')}</span></div></div>
-              <div className="chart-canvas-wrap">
-                {chartData.labels.length > 0
-                  ? <BarChart labels={chartData.labels} values={chartData.kmData} unit="km" color="#22c55e" />
-                  : <div className="empty-state" style={{ padding: 30 }}><div style={{ fontSize: 12, color: 'var(--text-light)' }}>{t('No odometer data')}</div></div>}
-              </div>
-            </div>
+            <ChartCard title={t('Consumption')} unit="kWh/100 km" empty={!chartData.labels.length && t('Not enough odometer data')}>
+              <LineChart labels={chartData.labels} values={chartData.consData.map((v) => v ?? 0)} unit="kWh/100km" seasonal={true} />
+            </ChartCard>
+            <ChartCard title={t('kWh per CPO')} unit="kWh" empty={!chartData.cpoLabels.length && t('No data')}>
+              <BarChart labels={chartData.cpoLabels} values={chartData.cpoValues} unit="kWh" horizontal={true} colors={CPO_PALETTE.slice(0, chartData.cpoLabels.length)} />
+            </ChartCard>
+            <ChartCard title={t('Price per kWh')} unit="€/kWh" empty={!chartData.labels.length && t('No price data')}>
+              <LineChart labels={chartData.labels} values={chartData.priceData.map((v) => v ?? 0)} unit="€/kWh" color={SERIES.price} yMin={0} />
+            </ChartCard>
+            <ChartCard title={t('km driven')} unit={t('per month')} empty={!chartData.labels.length && t('No odometer data')}>
+              <BarChart labels={chartData.labels} values={chartData.kmData} unit="km" color={SERIES.distance} />
+            </ChartCard>
           </div>
 
           <div className="stat-card" style={{ marginTop: 20 }}>

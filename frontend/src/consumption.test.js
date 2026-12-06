@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { consumptionSegments, summarizeSegments, summarizeSegmentsBy, pricePerKwh } from './consumption.js';
-import { monthKey, yearOf } from './period.js';
+import { monthKey, yearOf, ymd } from './period.js';
 
 // Energy is stored in 1/100 kWh, like the API returns it.
 const charge = (odo, kwh, soc, date = '2026-11-01') => ({
@@ -87,4 +87,8 @@ test('month and year use local time', () => {
   const justAfterNewYear = new Date(2027, 0, 1, 0, 30).toISOString();
   assert.equal(monthKey(justAfterNewYear), '2027-01');
   assert.equal(yearOf(justAfterNewYear), 2027);
+});
+
+test('ymd is the local calendar day', () => {
+  assert.equal(ymd(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
 });

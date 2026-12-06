@@ -35,10 +35,10 @@ export default function CposView({ api, cpos, loading, reload, toast }) {
   const allSelected = visible.length > 0 && picked.length === visible.length;
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set(visible.map((c) => c.id)));
 
+  const updateArchived = (c, flag) => api.updateCpo(c.id, { name: c.name, default_price: c.default_price, archived: flag });
+
   const setArchived = async (targets, flag) => {
-    const results = await Promise.allSettled(
-      targets.map((c) => api.updateCpo(c.id, { name: c.name, default_price: c.default_price, archived: flag }))
-    );
+    const results = await Promise.allSettled(targets.map((c) => updateArchived(c, flag)));
     const failed = results.filter((r) => r.status === 'rejected').length;
     if (failed) toast(t(flag ? '{failed} of {n} could not be archived.' : '{failed} of {n} could not be restored.', { failed, n: targets.length }), 'error');
     else toast(flag ? tn(targets.length, '{n} CPO archived.', '{n} CPOs archived.') : tn(targets.length, '{n} CPO restored.', '{n} CPOs restored.'), 'success');
@@ -47,7 +47,7 @@ export default function CposView({ api, cpos, loading, reload, toast }) {
   };
 
   const restore = async (c) => {
-    try { await api.updateCpo(c.id, { name: c.name, default_price: c.default_price, archived: false }); toast(t('CPO restored.'), 'success'); reload(); }
+    try { await updateArchived(c, false); toast(t('CPO restored.'), 'success'); reload(); }
     catch (e) { toast(e.message, 'error'); }
   };
 

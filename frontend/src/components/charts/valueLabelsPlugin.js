@@ -1,11 +1,12 @@
 import { cssVar } from '../../theme.js';
 import { Chart } from 'chart.js';
+import { fmtInt } from '../../format.js';
 
 const CHART_FONT = 'Plus Jakarta Sans';
 
 function fmt(v, decimals) {
   // Match the stat cards: whole numbers get thousands separators, decimals use a dot.
-  return decimals === 0 ? Math.round(Number(v)).toLocaleString('de-DE') : Number(v).toFixed(decimals);
+  return decimals === 0 ? fmtInt(Number(v)) : Number(v).toFixed(decimals);
 }
 
 let registered = false;

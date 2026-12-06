@@ -262,7 +262,7 @@ export default function App() {
         {cars.length > 0 && (
           <div className="dropdown-wrap" onClick={(e) => e.stopPropagation()}>
             <button className="car-switcher" onClick={() => setCarDropdown((d) => !d)}>
-              <div className="car-dot" style={{ background: selectedCar?.color || '#94a3b8' }}></div>
+              <div className="car-dot" style={{ background: selectedCar?.color || 'var(--text-light)' }}></div>
               {selectedCar?.name || t('Select car')}
               {selectedCar?.retired && <Badge type="Retired" />}
               <span className="car-chevron">▾</span>
@@ -271,7 +271,7 @@ export default function App() {
               <div className="dropdown-menu" style={{ minWidth: 220 }}>
                 {[...activeCars, ...(retiredCars.length ? [null] : []), ...retiredCars].map((c) => (c === null ? <div key="retired-sep" className="dropdown-sep" /> : (
                   <div key={c.id} className={`dropdown-item${c.id === selectedCarId ? ' active' : ''}${c.retired ? ' car-retired' : ''}`} onClick={() => { handleSetSelectedCarId(c.id); setCarDropdown(false); }}>
-                    <div className="car-dot" style={{ background: c.color || '#94a3b8' }}></div>
+                    <div className="car-dot" style={{ background: c.color || 'var(--text-light)' }}></div>
                     <div>
                       <div style={{ fontWeight: 600 }}>{c.name}</div>
                       {c.make && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 400 }}>{c.make} {c.model}</div>}
@@ -338,7 +338,7 @@ export default function App() {
               <div className="mobile-menu-section-label">{t('Car')}</div>
               {[...activeCars, ...(retiredCars.length ? [null] : []), ...retiredCars].map((c) => (c === null ? <div key="retired-sep" className="mobile-menu-sep" /> : (
                 <button key={c.id} className={`mobile-menu-tab${c.id === selectedCarId ? ' active' : ''}${c.retired ? ' car-retired' : ''}`} onClick={() => { handleSetSelectedCarId(c.id); setMobileMenu(false); }}>
-                  <div className="car-dot" style={{ background: c.color || '#94a3b8' }} />
+                  <div className="car-dot" style={{ background: c.color || 'var(--text-light)' }} />
                   {c.name}
                   {c.retired && <Badge type="Retired" />}
                 </button>

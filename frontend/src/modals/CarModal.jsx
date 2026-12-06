@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Modal from '../components/Modal.jsx';
-import { fmtEur, fmtMoney0, fmtDay, parseMoney } from '../format.js';
+import { fmtEur, fmtInt, fmtMoney0, fmtDay, parseMoney } from '../format.js';
 import { DEFAULT_DEPRECIATION_RATE, estimateValue } from '../costs.js';
 import { t } from '../i18n.js';
 
@@ -152,7 +152,7 @@ export default function CarModal({ open, onClose, onSaved, car, api, toast }) {
         <div className="form-group">
           <label className="form-label">{t('Sold')}</label>
           <div style={{ fontSize: 13.5 }}>
-            {fmtDay(car.sale_date)} · {fmtEur(car.sale_price ?? 0)} € · {(car.sale_odometer ?? car.odometer ?? 0).toLocaleString('de-DE')} km
+            {fmtDay(car.sale_date)} · {fmtEur(car.sale_price ?? 0)} € · {fmtInt(car.sale_odometer ?? car.odometer ?? 0)} km
           </div>
           <p className="form-hint">{t('Use Reactivate in the car menu to undo.')}</p>
         </div>

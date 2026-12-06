@@ -5,6 +5,8 @@ import { yearlyCosts, usedCategories } from '../costs.js';
 import { t, tn } from '../i18n.js';
 import { consumptionSegments, summarizeSegmentsBy } from '../consumption.js';
 import { yearOf } from '../period.js';
+import { fmtInt } from '../format.js';
+import { SERIES } from '../components/charts/colors.js';
 
 function Delta({ val, prev, lowerIsBetter, unit, decimals = 2 }) {
   if (prev == null || prev === 0) return null;
@@ -26,7 +28,7 @@ function YearRow({ data, showExpenses }) {
   const { year, totalDist, totalPrice, otherCosts, totalCost, pricePer100km, kwhPer100km, prev, count } = data;
   const d = (val, pv, show, decimals = 2) => (prev && show ? <Delta val={val} prev={pv} lowerIsBetter={true} unit="€" decimals={decimals} /> : null);
   const cards = [
-    { label: t('Total Distance'),   value: totalDist > 0 ? totalDist.toLocaleString('de-DE') + ' km' : '—', delta: prev && totalDist > 0 ? <Delta val={totalDist} prev={prev.totalDist} lowerIsBetter={false} unit="km" decimals={0} /> : null },
+    { label: t('Total Distance'),   value: totalDist > 0 ? fmtInt(totalDist) + ' km' : '—', delta: prev && totalDist > 0 ? <Delta val={totalDist} prev={prev.totalDist} lowerIsBetter={false} unit="km" decimals={0} /> : null },
     { label: showExpenses ? t('Charging') : t('Total Price'), value: totalPrice > 0 ? totalPrice.toFixed(2) + ' €' : '—', delta: d(totalPrice, prev?.totalPrice, totalPrice > 0) },
     ...(showExpenses ? [
       { label: t('Expenses'), value: otherCosts !== 0 ? otherCosts.toFixed(2) + ' €' : '—', delta: d(otherCosts, prev?.otherCosts, otherCosts !== 0) },
@@ -122,27 +124,27 @@ export default function YearlyTrendsView({ charges, loading, expenses = [], expe
           <div className="chart-card">
             <div className="chart-card-header"><div className="chart-card-title">{t('Price per 100 km')} <span className="chart-card-unit">€</span></div></div>
             <div className="chart-canvas-wrap">
-              <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.pricePer100km.toFixed(2)))} unit="€/100 km" color="#f97316" showValues valueDecimals={2} valueUnit="€" />
+              <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.pricePer100km.toFixed(2)))} unit="€/100 km" color={SERIES.price} showValues valueDecimals={2} valueUnit="€" />
             </div>
           </div>
           {showExpenses && (
             <div className="chart-card">
               <div className="chart-card-header"><div className="chart-card-title">{t('Running cost per 100 km')} <span className="chart-card-unit">€ · {t('charging + expenses')}</span></div></div>
               <div className="chart-canvas-wrap">
-                <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.runningPer100km.toFixed(2)))} unit="€/100 km" color="#0ea5e9" showValues valueDecimals={2} valueUnit="€" />
+                <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.runningPer100km.toFixed(2)))} unit="€/100 km" color={SERIES.running} showValues valueDecimals={2} valueUnit="€" />
               </div>
             </div>
           )}
           <div className="chart-card">
             <div className="chart-card-header"><div className="chart-card-title">{t('Distance driven')} <span className="chart-card-unit">{t('km per year')}</span></div></div>
             <div className="chart-canvas-wrap">
-              <BarChart labels={labels} values={yearlyData.map((d) => d.totalDist)} unit="km" color="#22c55e" showValues valueDecimals={0} valueUnit="km" />
+              <BarChart labels={labels} values={yearlyData.map((d) => d.totalDist)} unit="km" color={SERIES.distance} showValues valueDecimals={0} valueUnit="km" />
             </div>
           </div>
           <div className="chart-card">
             <div className="chart-card-header"><div className="chart-card-title">{t('Consumption')} <span className="chart-card-unit">kWh / 100 km</span></div></div>
             <div className="chart-canvas-wrap">
-              <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.kwhPer100km.toFixed(2)))} unit="kWh/100 km" color="#8b5cf6" showValues valueDecimals={1} valueUnit="kWh" />
+              <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.kwhPer100km.toFixed(2)))} unit="kWh/100 km" color={SERIES.consumption} showValues valueDecimals={1} valueUnit="kWh" />
             </div>
           </div>
           <div className="chart-card" style={{ gridColumn: '1 / -1' }}>
@@ -152,14 +154,14 @@ export default function YearlyTrendsView({ charges, loading, expenses = [], expe
                 <BarChart
                   labels={labels}
                   datasets={[
-                    { label: t('Charging'), values: yearlyData.map((d) => parseFloat(d.totalPrice.toFixed(2))), color: '#2563eb' },
+                    { label: t('Charging'), values: yearlyData.map((d) => parseFloat(d.totalPrice.toFixed(2))), color: SERIES.charging },
                     ...categories.map((c) => ({ label: c.label, values: yearlyData.map((d) => parseFloat(((d.byCategory[c.key] || 0) / 100).toFixed(2))), color: c.color })),
-                    ...(hasIncome ? [{ label: t('Income'), values: yearlyData.map((d) => -parseFloat(d.income.toFixed(2))), color: '#16a34a' }] : []),
+                    ...(hasIncome ? [{ label: t('Income'), values: yearlyData.map((d) => -parseFloat(d.income.toFixed(2))), color: SERIES.income }] : []),
                   ]}
                   stacked unit="€" showValues valueDecimals={0} valueUnit="€"
                 />
               ) : (
-                <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.totalPrice.toFixed(2)))} unit="€" color="#2563eb" showValues valueDecimals={0} valueUnit="€" />
+                <BarChart labels={labels} values={yearlyData.map((d) => parseFloat(d.totalPrice.toFixed(2)))} unit="€" color={SERIES.charging} showValues valueDecimals={0} valueUnit="€" />
               )}
             </div>
           </div>

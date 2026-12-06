@@ -3,9 +3,7 @@ import Modal from '../components/Modal.jsx';
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_MAP } from '../components/icons.jsx';
 import { fmtEur, fmtDay, parseMoney } from '../format.js';
 import { t } from '../i18n.js';
-
-const pad = (n) => String(n).padStart(2, '0');
-const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+import { ymd } from '../period.js';
 
 export default function ExpenseModal({ open, onClose, onSaved, expense, car, api, toast }) {
   const [f, setF] = useState({ date: ymd(new Date()), kind: 'expense', category: '', amount: '', note: '' });

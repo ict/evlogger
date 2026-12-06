@@ -5,6 +5,7 @@ import ExpenseModal from '../modals/ExpenseModal.jsx';
 import { CategoryChip, CategoryIcon, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_MAP } from '../components/icons.jsx';
 import { fmtEur, fmtDate, fmtDay } from '../format.js';
 import { isIncome } from '../costs.js';
+import { yearOf } from '../period.js';
 import { t } from '../i18n.js';
 
 const safeStorage = {
@@ -57,7 +58,7 @@ export default function ExpensesView({ api, expenses, loading, reload, cars, sel
   const years = useMemo(() => {
     const groups = [];
     for (const e of filtered) {
-      const y = new Date(e.date).getFullYear();
+      const y = yearOf(e.date);
       let g = groups[groups.length - 1];
       if (!g || g.year !== y) { g = { year: y, items: [], sum: 0 }; groups.push(g); }
       g.items.push(e);

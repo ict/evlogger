@@ -13,6 +13,8 @@ const costsOnly = (list) => list.filter((e) => !isIncome(e));
 export const sumCharging = (charges) => charges.reduce((s, c) => s + (c.price_total || 0), 0);
 export const sumExpenses = (expenses) => costsOnly(expenses).reduce((s, e) => s + (e.amount || 0), 0);
 export const sumIncome = (expenses) => expenses.filter(isIncome).reduce((s, e) => s + (e.amount || 0), 0);
+// Costs minus money back (sold tires, refunds), cents
+export const netExpenses = (expenses) => sumExpenses(expenses) - sumIncome(expenses);
 
 
 // { categoryKey: cents } of costs only (income excluded) — unknown categories are folded into 'other'
@@ -102,7 +104,7 @@ export function computeTco(car, charges, expenses, now = new Date()) {
   const endOdo = retired ? (car.sale_odometer || maxCharge) : Math.max(car.odometer || 0, maxCharge);
   const km = Math.max(0, endOdo - (car.purchase_odometer ?? 0));
 
-  const running = charging + exp - income;
+  const running = charging + netExpenses(es);
   const months = ownershipMonths(car, now);
   return {
     retired, hasPurchase, charging, expenses: exp, income, byCategory: categoryBreakdown(es),

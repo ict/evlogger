@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Modal from '../components/Modal.jsx';
-import { fmtEur } from '../format.js';
+import { fmtEur, parseMoney } from '../format.js';
 import { t } from '../i18n.js';
 
 export default function CpoModal({ open, onClose, onSaved, cpo, api, toast }) {
@@ -19,10 +19,11 @@ export default function CpoModal({ open, onClose, onSaved, cpo, api, toast }) {
 
   const submit = async () => {
     if (!name.trim()) { setErr(t('Name is required.')); return; }
-    if (!price || isNaN(parseFloat(price))) { setErr(t('Default price is required.')); return; }
+    const default_price = parseMoney(price);
+    if (default_price == null) { setErr(t('Default price is required.')); return; }
     setSaving(true); setErr('');
     try {
-      const payload = { name: name.trim(), default_price: Math.round(parseFloat(price) * 100) };
+      const payload = { name: name.trim(), default_price };
       if (cpo) await api.updateCpo(cpo.id, payload);
       else await api.createCpo(payload);
       toast(t('CPO saved!'), 'success');

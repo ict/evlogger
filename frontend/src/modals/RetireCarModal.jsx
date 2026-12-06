@@ -2,19 +2,17 @@ import { useEffect, useState } from 'react';
 import Modal from '../components/Modal.jsx';
 import { parseMoney } from '../format.js';
 import { t } from '../i18n.js';
-
-const pad = (n) => String(n).padStart(2, '0');
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+import { ymd } from '../period.js';
 
 export default function RetireCarModal({ open, onClose, onSaved, car, api, toast }) {
-  const [f, setF] = useState({ sale_date: today(), sale_price: '', sale_odometer: '' });
+  const [f, setF] = useState({ sale_date: ymd(), sale_price: '', sale_odometer: '' });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
 
   useEffect(() => {
     if (open) {
-      setF({ sale_date: today(), sale_price: '', sale_odometer: car?.odometer != null ? car.odometer.toString() : '' });
+      setF({ sale_date: ymd(), sale_price: '', sale_odometer: car?.odometer != null ? car.odometer.toString() : '' });
       setErr('');
     }
   }, [open, car]);

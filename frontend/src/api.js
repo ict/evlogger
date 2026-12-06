@@ -17,6 +17,13 @@ export function makeApi(baseUrl, token) {
     return data;
   };
 
+  const send = (method, path, data) => req(path, { method, body: data === undefined ? undefined : JSON.stringify(data) });
+  const query = (p, keys) => {
+    const q = new URLSearchParams({ limit: p.limit || 500, offset: p.offset || 0 });
+    keys.forEach((k) => { if (p[k]) q.set(k, p[k]); });
+    return q;
+  };
+
   return {
     login(username, password) {
       const body = new URLSearchParams({ username, password, grant_type: 'password' });
@@ -28,40 +35,31 @@ export function makeApi(baseUrl, token) {
     },
     getMe: () => req('/users/me'),
     getCars: () => req('/car/?limit=100'),
-    createCar: (d) => req('/car/', { method: 'POST', body: JSON.stringify(d) }),
-    updateCar: (id, d) => req(`/car/${id}`, { method: 'PUT', body: JSON.stringify(d) }),
-    deleteCar: (id) => req(`/car/${id}`, { method: 'DELETE' }),
+    createCar: (d) => send('POST', '/car/', d),
+    updateCar: (id, d) => send('PUT', `/car/${id}`, d),
+    deleteCar: (id) => send('DELETE', `/car/${id}`),
     getCpos: () => req('/cpo/?limit=100&include_archived=true'),
-    createCpo: (d) => req('/cpo/', { method: 'POST', body: JSON.stringify(d) }),
-    updateCpo: (id, d) => req(`/cpo/${id}`, { method: 'PUT', body: JSON.stringify(d) }),
-    deleteCpo: (id) => req(`/cpo/${id}`, { method: 'DELETE' }),
-    getCharges(p = {}) {
-      const q = new URLSearchParams({ limit: p.limit || 500, offset: p.offset || 0 });
-      if (p.from_date) q.set('from_date', p.from_date);
-      if (p.to_date) q.set('to_date', p.to_date);
-      return req(`/charge/?${q}`);
-    },
-    createCharge: (d) => req('/charge/', { method: 'POST', body: JSON.stringify(d) }),
-    updateCharge: (id, d) => req(`/charge/${id}`, { method: 'PUT', body: JSON.stringify(d) }),
-    deleteCharge: (id) => req(`/charge/${id}`, { method: 'DELETE' }),
-    getExpenses(p = {}) {
-      const q = new URLSearchParams({ limit: p.limit || 500, offset: p.offset || 0 });
-      ['car_id', 'from_date', 'to_date', 'category', 'kind'].forEach((k) => { if (p[k]) q.set(k, p[k]); });
-      return req(`/expense/?${q}`);
-    },
-    createExpense: (d) => req('/expense/', { method: 'POST', body: JSON.stringify(d) }),
-    updateExpense: (id, d) => req(`/expense/${id}`, { method: 'PUT', body: JSON.stringify(d) }),
-    deleteExpense: (id) => req(`/expense/${id}`, { method: 'DELETE' }),
-    register: (d) => req('/users/register', { method: 'POST', body: JSON.stringify(d) }),
+    createCpo: (d) => send('POST', '/cpo/', d),
+    updateCpo: (id, d) => send('PUT', `/cpo/${id}`, d),
+    deleteCpo: (id) => send('DELETE', `/cpo/${id}`),
+    getCharges: (p = {}) => req(`/charge/?${query(p, ['car_id', 'from_date', 'to_date'])}`),
+    createCharge: (d) => send('POST', '/charge/', d),
+    updateCharge: (id, d) => send('PUT', `/charge/${id}`, d),
+    deleteCharge: (id) => send('DELETE', `/charge/${id}`),
+    getExpenses: (p = {}) => req(`/expense/?${query(p, ['car_id', 'from_date', 'to_date', 'category', 'kind'])}`),
+    createExpense: (d) => send('POST', '/expense/', d),
+    updateExpense: (id, d) => send('PUT', `/expense/${id}`, d),
+    deleteExpense: (id) => send('DELETE', `/expense/${id}`),
+    register: (d) => send('POST', '/users/register', d),
     listApiTokens: () => req('/users/api-tokens'),
-    createApiToken: (d) => req('/users/api-tokens', { method: 'POST', body: JSON.stringify(d) }),
-    deleteApiToken: (id) => req(`/users/api-tokens/${id}`, { method: 'DELETE' }),
+    createApiToken: (d) => send('POST', '/users/api-tokens', d),
+    deleteApiToken: (id) => send('DELETE', `/users/api-tokens/${id}`),
     getAdminSettings: () => req('/admin/settings'),
-    updateAdminSettings: (d) => req('/admin/settings', { method: 'PUT', body: JSON.stringify(d) }),
+    updateAdminSettings: (d) => send('PUT', '/admin/settings', d),
     // User management (admin only)
     getUsers: () => req('/admin/users'),
     getUserDetail: (userId) => req(`/admin/users/${userId}`),
-    toggleUserAdmin: (userId) => req(`/admin/users/${userId}/toggle-admin`, { method: 'POST' }),
-    deleteUser: (userId) => req(`/admin/users/${userId}`, { method: 'DELETE' }),
+    toggleUserAdmin: (userId) => send('POST', `/admin/users/${userId}/toggle-admin`),
+    deleteUser: (userId) => send('DELETE', `/admin/users/${userId}`),
   };
 }

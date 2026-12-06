@@ -3,7 +3,7 @@ import Spinner from '../components/Spinner.jsx';
 import Badge from '../components/Badge.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ChargeModal from '../modals/ChargeModal.jsx';
-import { fmtKwh, fmtEur, fmtDate, fmtDay } from '../format.js';
+import { fmtKwh, fmtEur, fmtDate, fmtDay, fmtInt } from '../format.js';
 import { t } from '../i18n.js';
 import { consumptionSegments } from '../consumption.js';
 
@@ -89,8 +89,8 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
                       <td style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.cpo_name || '—'}</td>
                       <td className="muted">{c.price_total != null ? fmtEur(c.price_total) + ' €' : '—'}</td>
                       <td className="muted">{c.price_per_kwh ? fmtEur(c.price_per_kwh) : '—'}</td>
-                      <td className="muted">{c.car_odometer ? c.car_odometer.toLocaleString('de-DE') + ' km' : '—'}</td>
-                      <td className="muted" style={{ color: distanceMap[c.id] ? 'var(--text)' : undefined, fontWeight: distanceMap[c.id] ? 500 : undefined }}>{distanceMap[c.id] ? distanceMap[c.id].toLocaleString('de-DE') + ' km' : '—'}</td>
+                      <td className="muted">{c.car_odometer ? fmtInt(c.car_odometer) + ' km' : '—'}</td>
+                      <td className="muted" style={{ color: distanceMap[c.id] ? 'var(--text)' : undefined, fontWeight: distanceMap[c.id] ? 500 : undefined }}>{distanceMap[c.id] ? fmtInt(distanceMap[c.id]) + ' km' : '—'}</td>
                       <td className="muted">{c.car_soc_after != null ? c.car_soc_after + '%' : '—'}</td>
                       <td className="muted" style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.note || ''}>{c.note || '—'}</td>
                       <td>

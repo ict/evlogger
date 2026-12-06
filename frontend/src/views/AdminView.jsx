@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n.js';
+import { fmtEur, fmtInt, fmtKwh } from '../format.js';
 
 function RoleBadge({ isAdmin }) {
   return (
@@ -226,7 +227,7 @@ export default function AdminView({ api, toast }) {
                         <td style={{ padding: 6 }}>{car.make || '—'}</td>
                         <td style={{ padding: 6 }}>{car.model || '—'}</td>
                         <td style={{ padding: 6 }}>{car.battery_capacity} kWh</td>
-                        <td style={{ padding: 6 }}>{car.odometer.toLocaleString('de-DE')} km</td>
+                        <td style={{ padding: 6 }}>{fmtInt(car.odometer)} km</td>
                       </tr>
                     ))}
                   </tbody>
@@ -253,7 +254,7 @@ export default function AdminView({ api, toast }) {
                     {userDetail.cpos.map((cpo) => (
                       <tr key={cpo.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                         <td style={{ padding: 6, fontWeight: 500 }}>{cpo.name}</td>
-                        <td style={{ padding: 6 }}>{(cpo.default_price / 100).toFixed(2)} €/kWh</td>
+                        <td style={{ padding: 6 }}>{fmtEur(cpo.default_price)} €/kWh</td>
                       </tr>
                     ))}
                   </tbody>
@@ -285,8 +286,8 @@ export default function AdminView({ api, toast }) {
                         <td style={{ padding: 6 }}>{new Date(charge.date).toLocaleString()}</td>
                         <td style={{ padding: 6 }}>{charge.car_name || '—'}</td>
                         <td style={{ padding: 6 }}>{charge.cpo_name || '—'}</td>
-                        <td style={{ padding: 6 }}>{(charge.kwh_charged / 100).toFixed(2)}</td>
-                        <td style={{ padding: 6 }}>{(charge.price_total / 100).toFixed(2)}</td>
+                        <td style={{ padding: 6 }}>{fmtKwh(charge.kwh_charged)}</td>
+                        <td style={{ padding: 6 }}>{charge.price_total != null ? fmtEur(charge.price_total) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -35,6 +35,8 @@
   --chart-legend: #64748b;
   --chart-label: #475569;
   --chart-fill: rgba(99,102,241,0.1);
+  --ac: #0ea5e9;
+  --dc: #f59e0b;
   color-scheme: light;
 }
 /* Dark theme: slate surfaces, slightly brighter accent for contrast. */
@@ -73,6 +75,8 @@
   --chart-legend: #94a3b8;
   --chart-label: #cbd5e1;
   --chart-fill: rgba(96,165,250,0.12);
+  --ac: #38bdf8;
+  --dc: #fbbf24;
   color-scheme: dark;
 }
 html, body { height: 100%; font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; -webkit-font-smoothing: antialiased; }

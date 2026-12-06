@@ -1,3 +1,8 @@
+import { ymd } from './period.js';
+
+// Same as the backend's computed Charge.price_per_kwh (1/100 € per kWh; 0 without a price)
+const pricePerKwhOf = (c) => (c.price_total == null || c.kwh_charged <= 0 ? 0 : Math.round(c.price_total / (c.kwh_charged / 100)));
+const withPrice = (c) => ({ ...c, price_per_kwh: pricePerKwhOf(c) });
 const MOCK_CPOS = [
   { id: 'cpo0', name: 'Home Wallbox', default_price: 31, owner_id: 'demo' },
   { id: 'cpo1', name: 'Tesla Supercharger', default_price: 49, owner_id: 'demo' },
@@ -6,7 +11,6 @@ const MOCK_CPOS = [
   { id: 'cpo4', name: 'REWE Charging', default_price: 39, owner_id: 'demo' },
   { id: 'cpo5', name: 'Allego', default_price: 55, owner_id: 'demo' },
 ];
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const monthsAgo = (n, day = 1) => { const d = new Date(); d.setMonth(d.getMonth() - n); d.setDate(day); d.setHours(12, 0, 0, 0); return d; };
 const MOCK_CARS = [
   { id: 'car1', name: 'Model Y', make: 'Tesla', model: 'Model Y LR', color: '#dc2626', odometer: 0, battery_capacity: 75, owner_id: 'demo',
@@ -87,11 +91,11 @@ function simulateCar(car, p, ids) {
     const ppk = cpoId === 'cpo0' ? base : base + rnd(-3, 4);
     soc = target;
     lastHour = hour;
-    charges.push({
+    charges.push(withPrice({
       id: `ch${ids.ch++}`, date: at(d, hour), car_id: car.id, car_name: car.name,
       car_odometer: odo, car_soc_after: target, kwh_charged: kwh, cpo_id: cpoId, cpo_name: cpoById[cpoId].name,
-      price_total: Math.round((kwh * ppk) / 100), charge_type: type, note: null, owner_id: 'demo', price_per_kwh: ppk,
-    });
+      price_total: Math.round((kwh * ppk) / 100), charge_type: type, note: null, owner_id: 'demo',
+    }));
   };
 
   p.oneOff.forEach(([days, category, amount, note, kind]) => {
@@ -225,17 +229,21 @@ export function makeMockApi() {
     async getCharges(p = {}) {
       await delay();
       let list = [...charges];
+      if (p.car_id) list = list.filter((c) => c.car_id === p.car_id);
       if (p.from_date) list = list.filter((c) => new Date(c.date) >= new Date(p.from_date));
       if (p.to_date) list = list.filter((c) => new Date(c.date) <= new Date(p.to_date));
-      return list;
+      list.sort((a, b) => new Date(b.date) - new Date(a.date));
+      const off = p.offset || 0;
+      return list.slice(off, off + (p.limit || 500));
     },
     async createCharge(d) {
       await delay();
       checkRetired(d.car_id, d.date);
       const cpo = cpos.find((c) => c.id === d.cpo_id);
       const car = cars.find((c) => c.id === d.car_id);
-      const ppk = d.price_total && d.kwh_charged ? Math.round(d.price_total / d.kwh_charged * 100) : (cpo?.default_price || 0);
-      const c = { ...d, id: nid(), owner_id: 'demo', car_name: car?.name, cpo_name: cpo?.name, price_per_kwh: ppk };
+      // Like the backend: a missing price comes from the CPO's default price
+      const price_total = d.price_total ?? Math.round((d.kwh_charged / 100) * (cpo?.default_price || 0));
+      const c = withPrice({ ...d, price_total, id: nid(), owner_id: 'demo', car_name: car?.name, cpo_name: cpo?.name });
       charges.unshift(c); return c;
     },
     async updateCharge(id, d) {
@@ -245,8 +253,7 @@ export function makeMockApi() {
         checkRetired(d.car_id ?? charges[i].car_id, d.date ?? charges[i].date);
         const cpo = cpos.find((c) => c.id === d.cpo_id);
         const car = cars.find((c) => c.id === d.car_id);
-        const ppk = d.price_total && d.kwh_charged ? Math.round(d.price_total / d.kwh_charged * 100) : (cpo?.default_price || 0);
-        charges[i] = { ...charges[i], ...d, car_name: car?.name, cpo_name: cpo?.name, price_per_kwh: ppk };
+        charges[i] = withPrice({ ...charges[i], ...d, car_name: car?.name, cpo_name: cpo?.name });
         return charges[i];
       }
     },

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Modal from '../components/Modal.jsx';
-import { fmtEur, fmtDateTimeInput, fmtDay } from '../format.js';
+import { fmtEur, fmtDateTimeInput, fmtDay, parseDecimal, parseMoney } from '../format.js';
 import { t } from '../i18n.js';
 
 export default function ChargeModal({ open, onClose, onSaved, charge, cars, cpos, charges, api, toast, preselectedCarId }) {
@@ -62,15 +62,15 @@ export default function ChargeModal({ open, onClose, onSaved, charge, cars, cpos
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
 
   const submit = async () => {
-    if (!f.kwh || isNaN(parseFloat(f.kwh))) { setErr(t('kWh is required.')); return; }
+    const kwh_charged = parseMoney(f.kwh);
+    if (!kwh_charged) { setErr(t('kWh is required.')); return; }
     const chosenCar = cars.find((c) => c.id === f.car_id);
     if (chosenCar?.sale_date && f.date.slice(0, 10) > chosenCar.sale_date) { setErr(t('Car was retired on {date}.', { date: fmtDay(chosenCar.sale_date) })); return; }
     setSaving(true); setErr('');
     try {
-      const kwh_charged = Math.round(parseFloat(f.kwh) * 100);
       let price_total = null;
-      if (f.price_mode === 'total' && f.price_total) price_total = Math.round(parseFloat(f.price_total) * 100);
-      if (f.price_mode === 'per_kwh' && f.price_per_kwh_val) price_total = Math.round(parseFloat(f.price_per_kwh_val) * kwh_charged);
+      if (f.price_mode === 'total') price_total = parseMoney(f.price_total);
+      if (f.price_mode === 'per_kwh') { const ppk = parseDecimal(f.price_per_kwh_val); if (ppk != null) price_total = Math.round(ppk * kwh_charged); }
 
       const payload = {
         date: new Date(f.date).toISOString(),

@@ -3,6 +3,7 @@ import Spinner from '../components/Spinner.jsx';
 import BarChart from '../components/charts/BarChart.jsx';
 import { yearlyCosts, usedCategories } from '../costs.js';
 import { t, tn } from '../i18n.js';
+import { consumptionSegments } from '../consumption.js';
 
 function Delta({ val, prev, lowerIsBetter, unit, decimals = 2 }) {
   if (prev == null || prev === 0) return null;
@@ -68,20 +69,9 @@ export default function YearlyTrendsView({ charges, loading, expenses = [], expe
     const years = [...new Set([...Object.keys(byYear), ...Object.keys(costs)].map(Number))].sort((a, b) => a - b);
     const cents = (yr) => costs[yr] || { charging: 0, expenses: 0, income: 0, byCategory: {} };
 
-    // Fuel-log convention: charge i refills segment (i-1, i). Attribute to charge i's year.
-    // SoC-aware when both endpoints carry SoC and capacity known; fallback to raw kwh.
+    // Segments are attributed to the year of the charge that ends them.
     const segByYear = {};
-    const sortedAll = [...carCharges].filter((c) => c.car_odometer)
-      .sort((a, b) => a.car_odometer - b.car_odometer);
-    for (let i = 1; i < sortedAll.length; i++) {
-      const a = sortedAll[i - 1], b = sortedAll[i];
-      const km = b.car_odometer - a.car_odometer;
-      if (km <= 0) continue;
-      const haveSoc = cap > 0 && a.car_soc_after != null && b.car_soc_after != null;
-      const consumed = haveSoc
-        ? b.kwh_charged / 100 + cap * (a.car_soc_after - b.car_soc_after) / 100
-        : b.kwh_charged / 100;
-      if (consumed <= 0) continue;
+    for (const { charge: b, km, kwh: consumed } of consumptionSegments(carCharges, cap)) {
       const yr = new Date(b.date).getFullYear();
       if (!segByYear[yr]) segByYear[yr] = { km: 0, kwh: 0, costKm: 0, cost: 0 };
       segByYear[yr].km += km;

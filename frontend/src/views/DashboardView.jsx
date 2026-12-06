@@ -7,6 +7,7 @@ import { CategoryChip } from '../components/icons.jsx';
 import { getTimeframeRange, fmtMoney, fmtMoney0, fmtPerKm, fmtPer100km, fmtMonths, fmtDay } from '../format.js';
 import { computeTco, expensesInRange, sumExpenses, sumIncome, categoryBreakdown, isIncome } from '../costs.js';
 import { t, tn } from '../i18n.js';
+import { consumptionSegments } from '../consumption.js';
 
 const CPO_PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899', '#14b8a6', '#a855f7'];
 
@@ -100,21 +101,10 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
     const odos = withOdo.map((x) => x.car_odometer);
     const maxOdo = odos.length ? odos[odos.length - 1] : 0;
     const totalDist = odos.length > 1 ? odos[odos.length - 1] - odos[0] : 0;
-    const cap = car?.battery_capacity || 0;
     let segKwh = 0, segKm = 0, segCost = 0, segCostKm = 0;
-    // Fuel-log convention: charge i refills energy consumed in segment (i-1, i).
-    // SoC delta corrects when consecutive charges don't refill to same level.
-    for (let i = 1; i < withOdo.length; i++) {
-      const a = withOdo[i - 1], b = withOdo[i];
-      const km = b.car_odometer - a.car_odometer;
-      if (km <= 0) continue;
-      const haveSoc = cap > 0 && a.car_soc_after != null && b.car_soc_after != null;
-      const consumed = haveSoc
-        ? b.kwh_charged / 100 + cap * (a.car_soc_after - b.car_soc_after) / 100
-        : b.kwh_charged / 100;
-      if (consumed <= 0) continue;
+    for (const { charge: b, km, kwh } of consumptionSegments(c, car?.battery_capacity)) {
       segKm += km;
-      segKwh += consumed;
+      segKwh += kwh;
       if (b.price_total != null) {
         segCost += b.price_total / 100;
         segCostKm += km;
@@ -141,16 +131,12 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
     const months = Object.keys(byMonth).sort();
     const labels = months.map((m) => { const [y, mo] = m.split('-'); return `${mo}/${y.slice(2)}`; });
 
-    const withOdo = sorted.filter((c) => c.car_odometer);
+    // SoC-corrected like the "Avg. Consumption" stat; a top-up after a short trip would otherwise spike the month.
     const segments = {};
-    for (let i = 1; i < withOdo.length; i++) {
-      const km = withOdo[i].car_odometer - withOdo[i - 1].car_odometer;
-      const kwh = withOdo[i].kwh_charged / 100;
-      if (km > 0) {
-        const mo = withOdo[i].date.substring(0, 7);
-        if (!segments[mo]) segments[mo] = [];
-        segments[mo].push({ kwh, km });
-      }
+    for (const { charge, km, kwh } of consumptionSegments(sorted, car?.battery_capacity)) {
+      const mo = charge.date.substring(0, 7);
+      if (!segments[mo]) segments[mo] = [];
+      segments[mo].push({ kwh, km });
     }
     const rawCons = months.map((m) => {
       const segs = segments[m];
@@ -190,7 +176,7 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
       cpoLabels: cpoEntries.map((e) => e[0]),
       cpoValues: cpoEntries.map((e) => parseFloat(e[1].toFixed(1))),
     };
-  }, [tfCharges]);
+  }, [tfCharges, car?.battery_capacity]);
 
   // Retired car whose selected range lies entirely after the sale: nothing to show
   const afterRetirement = !!(car?.retired && car.sale_date && tf !== 'All'

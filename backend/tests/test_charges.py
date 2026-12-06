@@ -5,11 +5,14 @@ Test for the charging operations
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import bson
 import dateparser
+import pymongo
 from starlette import status
 
+from app.core import config
 from app.models.charging import CPO, Car, CarInDb, ChargeInDb, ChargeSubmission, ChargeTypeEnum, CPOInDb
-from tests.conftest import register_and_login
+from tests.conftest import new_user_headers, register_and_login
 
 TEST_DATA_DIR = Path(__file__).parent.parent / 'test_data'
 
@@ -573,3 +576,35 @@ def test_csv_import(test_app):
     assert response_data['result'] == 'completed'
     messages = response_data['message'].split('\n')
     assert len(messages) > 20
+
+
+def test_stored_charge_has_no_computed_or_input_only_fields(test_app):
+    """Create and update store the same fields: no computed price_per_kwh, no input-only car_km_driven"""
+    headers = new_user_headers(test_app)
+    car = test_app.post('/car', headers=headers, json={'name': 'Stored', 'battery_capacity': 60}).json()
+    cpo = test_app.post('/cpo', headers=headers, json={'name': 'Stored CPO', 'default_price': 40}).json()
+    body = {
+        'date': datetime.now(UTC).isoformat(),
+        'car_id': car['id'],
+        'cpo_id': cpo['id'],
+        'kwh_charged': 2000,
+        'car_km_driven': 100,
+        'charge_type': 'AC',
+    }
+    response = test_app.post('/charge', headers=headers, json=body)
+    assert response.status_code == 201, response.content
+    charge = response.json()
+    assert charge['car_odometer'] == 100
+
+    body = {**body, 'car_odometer': 120, 'price_total': 900}
+    response = test_app.put(f'/charge/{charge["id"]}', headers=headers, json=body)
+    assert response.status_code == 200, response.content
+    assert response.json()['price_per_kwh'] == 45
+
+    with pymongo.MongoClient(config.MONGODB_URL) as sync_client:
+        doc = sync_client[config.DATABASE_NAME][config.COLLECTION_CHARGES].find_one(
+            {'_id': bson.ObjectId(charge['id'])}
+        )
+    assert doc['car_odometer'] == 120
+    assert 'price_per_kwh' not in doc
+    assert 'car_km_driven' not in doc

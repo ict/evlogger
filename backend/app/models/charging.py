@@ -80,7 +80,8 @@ class ChargeInDb(Charge, DbIdMixin):
 
 
 class ChargeSubmission(Charge):
-    car_km_driven: int | None = None
+    # Input only: turned into car_odometer by _check_plausible, never stored
+    car_km_driven: int | None = Field(default=None, exclude=True)
 
     @model_validator(mode='after')
     def validate_km(self):

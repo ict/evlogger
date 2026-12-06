@@ -5,9 +5,10 @@ import LineChart from '../components/charts/LineChart.jsx';
 import BarChart from '../components/charts/BarChart.jsx';
 import { CategoryChip } from '../components/icons.jsx';
 import { getTimeframeRange, fmtMoney, fmtMoney0, fmtPerKm, fmtPer100km, fmtMonths, fmtDay } from '../format.js';
-import { computeTco, expensesInRange, sumExpenses, sumIncome, categoryBreakdown, isIncome } from '../costs.js';
+import { computeTco, expensesInRange, sumCharging, sumExpenses, sumIncome, categoryBreakdown, isIncome } from '../costs.js';
 import { t, tn } from '../i18n.js';
-import { consumptionSegments } from '../consumption.js';
+import { consumptionSegments, summarizeSegments, summarizeSegmentsBy, pricePerKwh } from '../consumption.js';
+import { monthKey } from '../period.js';
 
 const CPO_PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899', '#14b8a6', '#a855f7'];
 
@@ -94,56 +95,37 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
     return { total: sumExpenses(rangeExpenses) - income, count: rangeExpenses.filter((e) => !isIncome(e)).length, byCategory: categoryBreakdown(rangeExpenses) };
   }, [rangeExpenses]);
   const tco = useMemo(() => (car ? computeTco(car, charges, expenses) : null), [car, charges, expenses]);
+  // Segments between consecutive charges in the range; distance, consumption and cost per km all come from these
+  const segments = useMemo(() => consumptionSegments(tfCharges, car?.battery_capacity), [tfCharges, car?.battery_capacity]);
   const stats = useMemo(() => {
-    const c = [...tfCharges].sort((a, b) => new Date(a.date) - new Date(b.date));
-    const totalKwh = c.reduce((s, x) => s + x.kwh_charged, 0) / 100;
-    const withOdo = c.filter((x) => x.car_odometer).sort((a, b) => a.car_odometer - b.car_odometer);
-    const odos = withOdo.map((x) => x.car_odometer);
-    const maxOdo = odos.length ? odos[odos.length - 1] : 0;
-    const totalDist = odos.length > 1 ? odos[odos.length - 1] - odos[0] : 0;
-    let segKwh = 0, segKm = 0, segCost = 0, segCostKm = 0;
-    for (const { charge: b, km, kwh } of consumptionSegments(c, car?.battery_capacity)) {
-      segKm += km;
-      segKwh += kwh;
-      if (b.price_total != null) {
-        segCost += b.price_total / 100;
-        segCostKm += km;
-      }
-    }
-    const avgCons = segKm > 0 ? (segKwh / segKm * 100) : 0;
-    const acKwh = c.filter((x) => x.charge_type === 'AC').reduce((s, x) => s + x.kwh_charged, 0) / 100;
-    const dcKwh = c.filter((x) => x.charge_type === 'DC').reduce((s, x) => s + x.kwh_charged, 0) / 100;
-    const totalCost = c.filter((x) => x.price_total != null).reduce((s, x) => s + (x.price_total || 0), 0) / 100;
-    const pricedKwh = c.filter((x) => x.price_total != null).reduce((s, x) => s + x.kwh_charged, 0) / 100;
-    const avgPpkwh = pricedKwh > 0 ? totalCost / pricedKwh : 0;
-    const costPer100km = segCostKm > 0 ? (segCost / segCostKm * 100) : 0;
-    return { totalKwh, maxOdo, totalDist, avgCons, acKwh, dcKwh, totalCost, avgPpkwh, costPer100km, count: c.length };
-  }, [tfCharges, car?.battery_capacity]);
+    const c = tfCharges;
+    const seg = summarizeSegments(segments);
+    const kwhOf = (list) => list.reduce((s, x) => s + x.kwh_charged, 0) / 100;
+    return {
+      totalKwh: kwhOf(c),
+      maxOdo: c.reduce((m, x) => Math.max(m, x.car_odometer || 0), 0),
+      totalDist: seg.km,
+      avgCons: seg.kwhPer100km ?? 0,
+      acKwh: kwhOf(c.filter((x) => x.charge_type === 'AC')),
+      dcKwh: kwhOf(c.filter((x) => x.charge_type === 'DC')),
+      totalCost: sumCharging(c) / 100,
+      avgPpkwh: pricePerKwh(c) ?? 0,
+      costPer100km: seg.costPer100km ?? 0,
+      count: c.length,
+    };
+  }, [tfCharges, segments]);
 
   const chartData = useMemo(() => {
-    const sorted = [...tfCharges].sort((a, b) => new Date(a.date) - new Date(b.date));
     const byMonth = {};
-    sorted.forEach((c) => {
-      const key = c.date.substring(0, 7);
-      if (!byMonth[key]) byMonth[key] = [];
-      byMonth[key].push(c);
-    });
+    tfCharges.forEach((c) => { (byMonth[monthKey(c.date)] ||= []).push(c); });
     const months = Object.keys(byMonth).sort();
     const labels = months.map((m) => { const [y, mo] = m.split('-'); return `${mo}/${y.slice(2)}`; });
 
-    // SoC-corrected like the "Avg. Consumption" stat; a top-up after a short trip would otherwise spike the month.
-    const segments = {};
-    for (const { charge, km, kwh } of consumptionSegments(sorted, car?.battery_capacity)) {
-      const mo = charge.date.substring(0, 7);
-      if (!segments[mo]) segments[mo] = [];
-      segments[mo].push({ kwh, km });
-    }
+    // Same segments as the stats: SoC-corrected consumption, distance attributed to the month of the charge ending it
+    const segByMonth = summarizeSegmentsBy(segments, (s) => monthKey(s.charge.date));
     const rawCons = months.map((m) => {
-      const segs = segments[m];
-      if (!segs?.length) return null;
-      const totalKwh = segs.reduce((s, x) => s + x.kwh, 0);
-      const totalKm = segs.reduce((s, x) => s + x.km, 0);
-      return totalKm > 0 ? parseFloat((totalKwh / totalKm * 100).toFixed(2)) : null;
+      const v = segByMonth[m]?.kwhPer100km;
+      return v != null ? parseFloat(v.toFixed(2)) : null;
     });
     const consData = rawCons.map((v, i) => {
       const neighbours = [rawCons[i - 1], v, rawCons[i + 1]].filter((x) => x != null);
@@ -151,21 +133,16 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
       return parseFloat((neighbours.reduce((s, x) => s + x, 0) / neighbours.length).toFixed(2));
     });
 
-    const kmData = months.map((m) => {
-      const mc = byMonth[m];
-      const odos = mc.filter((c) => c.car_odometer).map((c) => c.car_odometer);
-      if (odos.length < 2) return 0;
-      return Math.max(...odos) - Math.min(...odos);
-    });
+    const kmData = months.map((m) => segByMonth[m]?.km ?? 0);
 
+    // Weighted by energy, like the "avg €/kWh" stat
     const priceData = months.map((m) => {
-      const mc = byMonth[m].filter((c) => c.price_per_kwh);
-      if (!mc.length) return null;
-      return parseFloat((mc.reduce((s, c) => s + c.price_per_kwh, 0) / mc.length / 100).toFixed(3));
+      const v = pricePerKwh(byMonth[m]);
+      return v != null ? parseFloat(v.toFixed(3)) : null;
     });
 
     const byCpo = {};
-    sorted.forEach((c) => {
+    tfCharges.forEach((c) => {
       const n = c.cpo_name || c.cpo_id;
       byCpo[n] = (byCpo[n] || 0) + c.kwh_charged / 100;
     });
@@ -176,7 +153,7 @@ export default function DashboardView({ api, selectedCarId, cars, charges = [], 
       cpoLabels: cpoEntries.map((e) => e[0]),
       cpoValues: cpoEntries.map((e) => parseFloat(e[1].toFixed(1))),
     };
-  }, [tfCharges, car?.battery_capacity]);
+  }, [tfCharges, segments]);
 
   // Retired car whose selected range lies entirely after the sale: nothing to show
   const afterRetirement = !!(car?.retired && car.sale_date && tf !== 'All'

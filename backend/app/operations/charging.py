@@ -24,7 +24,7 @@ from app.models.charging import (
     ChargeSubmission,
 )
 from app.operations.cars import get_owned_car
-from app.operations.crud_base import CPOCrud, CRUDBase, get_collection
+from app.operations.crud_base import CPOCrud, CRUDBase, dump_for_db, get_collection
 from app.util.timeparse import timeparse
 
 
@@ -231,6 +231,7 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
     async def update_by_id(
         self, db: AsyncIOMotorClient, by_id: str, new_item: ChargeSubmission, owner_id: str | None = None
     ) -> ChargeInDb | None:
+        # Full replace (unlike cars/expenses): the UI omits cleared optional fields such as car_soc_after
         update_data = new_item.model_dump()
         old_item = await self.get_by_id(db, by_id)
         if not old_item:
@@ -241,8 +242,9 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
         item_data.update(update_data)
         check_item = ChargeSubmission(**item_data)
         await _check_plausible(db, check_item, owner_id, is_new=False, item_id=by_id)
+        # Store the same fields as create: no computed price_per_kwh, no input-only car_km_driven
         await get_collection(db, self.collection).update_one(
-            {'_id': bson.ObjectId(by_id)}, {'$set': check_item.model_dump()}
+            {'_id': bson.ObjectId(by_id)}, {'$set': dump_for_db(check_item)}
         )
         return await self.get_by_id(db, by_id)
 

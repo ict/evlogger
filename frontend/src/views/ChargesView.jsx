@@ -5,6 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ChargeModal from '../modals/ChargeModal.jsx';
 import { fmtKwh, fmtEur, fmtDate, fmtDay } from '../format.js';
 import { t } from '../i18n.js';
+import { consumptionSegments } from '../consumption.js';
 
 const PAGE_SIZE = 20;
 
@@ -17,17 +18,10 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
   const car = cars.find((c) => c.id === selectedCarId);
   const retired = !!car?.retired;
 
-  const distanceMap = useMemo(() => {
-    const sorted = charges
-      .filter((c) => c.car_id === selectedCarId && c.car_odometer)
-      .sort((a, b) => new Date(a.date) - new Date(b.date));
-    const map = {};
-    for (let i = 1; i < sorted.length; i++) {
-      const km = sorted[i].car_odometer - sorted[i - 1].car_odometer;
-      if (km > 0) map[sorted[i].id] = km;
-    }
-    return map;
-  }, [charges, selectedCarId]);
+  // km since the previous charge, from the same segments the dashboard and yearly trends use
+  const distanceMap = useMemo(() => Object.fromEntries(
+    consumptionSegments(charges.filter((c) => c.car_id === selectedCarId), 0).map((s) => [s.charge.id, s.km]),
+  ), [charges, selectedCarId]);
 
   const carCharges = useMemo(() => {
     let list = charges.filter((c) => c.car_id === selectedCarId).sort((a, b) => new Date(b.date) - new Date(a.date));

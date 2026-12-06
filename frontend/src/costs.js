@@ -1,10 +1,10 @@
 // Pure cost calculations. Units: all money values are integer cents (1/100 €), except
 // *PerKm fields which are € per km (float). Distances are km. Dates are ISO strings.
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_MAP } from './components/icons.jsx';
+import { yearOf } from './period.js';
 
 const catKey = (c) => (EXPENSE_CATEGORY_MAP[c] ? c : 'other');
 const forCar = (list, carId) => (list || []).filter((x) => x.car_id === carId);
-const yearOf = (d) => new Date(d).getFullYear();
 // Entries with kind 'income' are money back (e.g. sold tires); missing kind = expense
 export const isIncome = (e) => e.kind === 'income';
 const costsOnly = (list) => list.filter((e) => !isIncome(e));
@@ -13,6 +13,7 @@ const costsOnly = (list) => list.filter((e) => !isIncome(e));
 export const sumCharging = (charges) => charges.reduce((s, c) => s + (c.price_total || 0), 0);
 export const sumExpenses = (expenses) => costsOnly(expenses).reduce((s, e) => s + (e.amount || 0), 0);
 export const sumIncome = (expenses) => expenses.filter(isIncome).reduce((s, e) => s + (e.amount || 0), 0);
+
 
 // { categoryKey: cents } of costs only (income excluded) — unknown categories are folded into 'other'
 export function expensesByCategory(expenses) {

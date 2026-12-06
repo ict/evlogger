@@ -3,7 +3,8 @@ import Spinner from '../components/Spinner.jsx';
 import BarChart from '../components/charts/BarChart.jsx';
 import { yearlyCosts, usedCategories } from '../costs.js';
 import { t, tn } from '../i18n.js';
-import { consumptionSegments } from '../consumption.js';
+import { consumptionSegments, summarizeSegmentsBy } from '../consumption.js';
+import { yearOf } from '../period.js';
 
 function Delta({ val, prev, lowerIsBetter, unit, decimals = 2 }) {
   if (prev == null || prev === 0) return null;
@@ -59,36 +60,17 @@ export default function YearlyTrendsView({ charges, loading, expenses = [], expe
     const car = (cars || []).find((c) => c.id === selectedCarId);
     const cap = car?.battery_capacity || 0;
     const byYear = {};
-    carCharges.forEach((c) => {
-      const yr = new Date(c.date).getFullYear();
-      if (!byYear[yr]) byYear[yr] = [];
-      byYear[yr].push(c);
-    });
+    carCharges.forEach((c) => { (byYear[yearOf(c.date)] ||= []).push(c); });
     const costs = yearlyCosts(charges, expenses, selectedCarId);
     // Union: years with only expenses (no charges) still appear
     const years = [...new Set([...Object.keys(byYear), ...Object.keys(costs)].map(Number))].sort((a, b) => a - b);
     const cents = (yr) => costs[yr] || { charging: 0, expenses: 0, income: 0, byCategory: {} };
 
     // Segments are attributed to the year of the charge that ends them.
-    const segByYear = {};
-    for (const { charge: b, km, kwh: consumed } of consumptionSegments(carCharges, cap)) {
-      const yr = new Date(b.date).getFullYear();
-      if (!segByYear[yr]) segByYear[yr] = { km: 0, kwh: 0, costKm: 0, cost: 0 };
-      segByYear[yr].km += km;
-      segByYear[yr].kwh += consumed;
-      if (b.price_total != null) {
-        segByYear[yr].costKm += km;
-        segByYear[yr].cost += b.price_total / 100;
-      }
-    }
+    const segByYear = summarizeSegmentsBy(consumptionSegments(carCharges, cap), (s) => yearOf(s.charge.date));
     const yearMetrics = (yr) => {
       const s = segByYear[yr];
-      if (!s) return { totalDist: 0, kwhPer100km: 0, pricePer100km: 0 };
-      return {
-        totalDist: s.km,
-        kwhPer100km: s.km > 0 ? s.kwh / s.km * 100 : 0,
-        pricePer100km: s.costKm > 0 ? s.cost / s.costKm * 100 : 0,
-      };
+      return { totalDist: s?.km ?? 0, kwhPer100km: s?.kwhPer100km ?? 0, pricePer100km: s?.costPer100km ?? 0 };
     };
 
     const yearFigures = (yr) => {

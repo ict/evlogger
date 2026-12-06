@@ -109,15 +109,7 @@ async def create_api_token(
         expires_at=expires_at,
     )
     created = await ApiTokenCrudOp.create(db, new_token)
-    return ApiTokenCreated(
-        id=created.id,
-        name=created.name,
-        preview=created.preview,
-        created_at=created.created_at,
-        last_used_at=created.last_used_at,
-        expires_at=created.expires_at,
-        token=raw,
-    )
+    return ApiTokenCreated(**created.model_dump(), token=raw)
 
 
 @router.get('/users/api-tokens', response_model=list[ApiTokenPublic], tags=['Users'])
@@ -126,17 +118,7 @@ async def list_api_tokens(
     db: AsyncIOMotorClient = DBDepends,
 ) -> list[ApiTokenPublic]:
     tokens = await ApiTokenCrudOp.list(db, limit=100, owner_id=current_user.id)
-    return [
-        ApiTokenPublic(
-            id=t.id,
-            name=t.name,
-            preview=t.preview,
-            created_at=t.created_at,
-            last_used_at=t.last_used_at,
-            expires_at=t.expires_at,
-        )
-        for t in tokens
-    ]
+    return [ApiTokenPublic(**t.model_dump()) for t in tokens]
 
 
 @router.delete('/users/api-tokens/{token_id}', tags=['Users'])

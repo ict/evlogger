@@ -20,7 +20,8 @@ from app.models.site_settings import SiteSettings
 from app.models.users import User
 from app.operations.cars import CarCRUD
 from app.operations.charging import ChargeCrudOp
-from app.operations.crud_base import CPOCrud, get_collection
+from app.operations.cpos import CPOCrud
+from app.operations.crud_base import get_collection
 from app.operations.site_settings import get_site_settings, update_site_settings
 from app.operations.users import UserCrudOp
 from app.util.auth import get_current_admin_user
@@ -70,6 +71,15 @@ class OkResponse(BaseModel):
     result: str
 
 
+# Every collection whose documents belong to a user via owner_id
+OWNED_COLLECTIONS = (COLLECTION_CHARGES, COLLECTION_EXPENSES, COLLECTION_CARS, COLLECTION_CPOS, COLLECTION_API_TOKENS)
+
+
+async def _ensure_not_last_admin(db: AsyncIOMotorClient, detail: str) -> None:
+    if await get_collection(db, COLLECTION_USERS).count_documents({'is_admin': True}) <= 1:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+
+
 @router.get('/users', response_model=list[UserListItem])
 async def list_users(
     _: Annotated[User, Depends(get_current_admin_user)],
@@ -91,12 +101,7 @@ async def list_users(
     all_counts = await asyncio.gather(*(counts_for(u.id) for u in users))
     return [
         UserListItem(
-            id=u.id,
-            username=u.username,
-            email=u.email,
-            full_name=u.full_name,
-            disabled=u.disabled,
-            is_admin=u.is_admin,
+            **u.model_dump(),
             cars_count=cars_count,
             cpos_count=cpos_count,
             charges_count=charges_count,
@@ -121,12 +126,7 @@ async def get_user_detail(
         ChargeCrudOp.list(db, limit=10, owner_id=user_id),
     )
     return UserDetail(
-        id=user.id,
-        username=user.username,
-        email=user.email,
-        full_name=user.full_name,
-        disabled=user.disabled,
-        is_admin=user.is_admin,
+        **user.model_dump(),
         cars=cars,
         cpos=cpos,
         charges=charges,
@@ -147,10 +147,7 @@ async def toggle_user_admin(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Cannot change your own admin status')
     new_is_admin = not user.is_admin
     if not new_is_admin:
-        # Prevent removing the last admin
-        admin_count = await get_collection(db, COLLECTION_USERS).count_documents({'is_admin': True})
-        if admin_count <= 1:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Cannot remove the last admin')
+        await _ensure_not_last_admin(db, 'Cannot remove the last admin')
     await get_collection(db, COLLECTION_USERS).update_one(
         {'_id': bson.ObjectId(user_id)}, {'$set': {'is_admin': new_is_admin}}
     )
@@ -170,15 +167,7 @@ async def delete_user(
     if user.id == current_admin.id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Cannot delete yourself')
     if user.is_admin:
-        admin_count = await get_collection(db, COLLECTION_USERS).count_documents({'is_admin': True})
-        if admin_count <= 1:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Cannot delete the last admin')
-    await asyncio.gather(
-        get_collection(db, COLLECTION_CHARGES).delete_many({'owner_id': user_id}),
-        get_collection(db, COLLECTION_EXPENSES).delete_many({'owner_id': user_id}),
-        get_collection(db, COLLECTION_CARS).delete_many({'owner_id': user_id}),
-        get_collection(db, COLLECTION_CPOS).delete_many({'owner_id': user_id}),
-        get_collection(db, COLLECTION_API_TOKENS).delete_many({'owner_id': user_id}),
-    )
+        await _ensure_not_last_admin(db, 'Cannot delete the last admin')
+    await asyncio.gather(*(get_collection(db, c).delete_many({'owner_id': user_id}) for c in OWNED_COLLECTIONS))
     await UserCrudOp.delete_by_id(db, user_id)
     return OkResponse(result='ok')

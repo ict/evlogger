@@ -17,7 +17,6 @@ from app.operations.users import ApiTokenCrudOp, UserCrudOp
 
 SECRET_KEY = config.API_SECRET_KEY
 ALGORITHM = config.API_ALGORITHM
-ACCESS_TOKEN_EXPIRE_MINUTES = config.API_ACCESS_TOKEN_EXPIRE_MINUTES
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl='users/token')
 
 # Precomputed bcrypt hash used to equalize login timing when a username does not exist.
@@ -110,10 +109,14 @@ async def get_current_user(
     return user
 
 
-async def get_current_active_user(current_user: Annotated[UserInDb, Depends(get_current_user)]) -> UserInDb:
-    if current_user.disabled:
+def _ensure_active(user: UserInDb) -> UserInDb:
+    if user.disabled:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Inactive user')
-    return current_user
+    return user
+
+
+async def get_current_active_user(current_user: Annotated[UserInDb, Depends(get_current_user)]) -> UserInDb:
+    return _ensure_active(current_user)
 
 
 async def get_current_session_user(
@@ -128,9 +131,7 @@ async def get_current_session_user(
     user = await _resolve_jwt_user(token, db)
     if user is None:
         raise _credentials_exception()
-    if user.disabled:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Inactive user')
-    return user
+    return _ensure_active(user)
 
 
 async def get_current_admin_user(current_user: Annotated[UserInDb, Depends(get_current_session_user)]) -> UserInDb:

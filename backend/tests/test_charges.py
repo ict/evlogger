@@ -608,3 +608,25 @@ def test_stored_charge_has_no_computed_or_input_only_fields(test_app):
     assert doc['car_odometer'] == 120
     assert 'price_per_kwh' not in doc
     assert 'car_km_driven' not in doc
+
+
+def test_list_charges_by_car(test_app):
+    headers = new_user_headers(test_app)
+    cpo = test_app.post('/cpo', headers=headers, json={'name': 'Filter CPO', 'default_price': 40}).json()
+    car_ids = []
+    for name in ('First', 'Second'):
+        car = test_app.post('/car', headers=headers, json={'name': name, 'battery_capacity': 60}).json()
+        car_ids.append(car['id'])
+        body = {
+            'date': datetime.now(UTC).isoformat(),
+            'car_id': car['id'],
+            'cpo_id': cpo['id'],
+            'kwh_charged': 2000,
+            'car_odometer': 100,
+            'charge_type': 'AC',
+        }
+        assert test_app.post('/charge', headers=headers, json=body).status_code == 201
+
+    assert len(test_app.get('/charge/', headers=headers).json()) == 2
+    response = test_app.get('/charge/', headers=headers, params={'car_id': car_ids[1]})
+    assert [c['car_id'] for c in response.json()] == [car_ids[1]]

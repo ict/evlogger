@@ -10,6 +10,10 @@ def _col(db: AsyncIOMotorClient):
     return db[DATABASE_NAME][COLLECTION_SITE_SETTINGS]
 
 
+def _from_doc(doc: dict) -> SiteSettings:
+    return _from_doc(doc)
+
+
 async def claim_bootstrap(db: AsyncIOMotorClient) -> bool:
     """Atomically claim first-user bootstrap status; returns True for at most one caller."""
     try:
@@ -21,9 +25,7 @@ async def claim_bootstrap(db: AsyncIOMotorClient) -> bool:
 
 async def get_site_settings(db: AsyncIOMotorClient) -> SiteSettings:
     doc = await _col(db).find_one({'_key': 'singleton'})
-    if doc is None:
-        return SiteSettings()
-    return SiteSettings(**{k: v for k, v in doc.items() if k in SiteSettings.model_fields})
+    return SiteSettings() if doc is None else _from_doc(doc)
 
 
 async def update_site_settings(db: AsyncIOMotorClient, settings: SiteSettings) -> SiteSettings:
@@ -33,4 +35,4 @@ async def update_site_settings(db: AsyncIOMotorClient, settings: SiteSettings) -
         upsert=True,
         return_document=ReturnDocument.AFTER,
     )
-    return SiteSettings(**{k: v for k, v in doc.items() if k in SiteSettings.model_fields})
+    return _from_doc(doc)

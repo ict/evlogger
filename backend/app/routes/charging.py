@@ -6,22 +6,17 @@ from fastapi.exceptions import HTTPException
 from starlette.status import (
     HTTP_201_CREATED,
     HTTP_204_NO_CONTENT,
-    HTTP_406_NOT_ACCEPTABLE,
-    HTTP_422_UNPROCESSABLE_CONTENT,
 )
 
-from app.core.db import AsyncIOMotorClient, get_database
+from app.core.db import AsyncIOMotorClient
 from app.models.charging import CarInDb, ChargeInDb, ChargeStats, ChargeSubmission
 from app.models.helpers import SimpleActionResult
 from app.models.users import UserInDb
 from app.operations.cars import CarCRUD
 from app.operations.charging import ChargeCrudOp
-from app.util.auth import get_current_active_user
+from app.routes.deps import DBDepend, UserDepends, invalid_input
 
 router = APIRouter()
-
-DBDepend = Depends(get_database)
-UserDepends = Depends(get_current_active_user)
 
 
 @router.get('/')
@@ -31,13 +26,14 @@ async def list_charges(
     timespan: Annotated[str | None, Query(max_length=64)] = None,
     from_date: datetime | None = None,
     to_date: datetime | None = None,
+    car_id: str | None = None,
     db: AsyncIOMotorClient = DBDepend,
     user: UserInDb = UserDepends,
 ) -> list[ChargeInDb]:
     try:
-        charges = await ChargeCrudOp.list(db, limit, offset, user.id, timespan, from_date, to_date)
+        charges = await ChargeCrudOp.list(db, limit, offset, user.id, timespan, from_date, to_date, car_id)
     except ValueError as err:
-        raise HTTPException(HTTP_406_NOT_ACCEPTABLE, str(err)) from None
+        raise invalid_input(err) from None
     return charges
 
 
@@ -60,7 +56,7 @@ async def create_charge(
     try:
         return await ChargeCrudOp.create(db, charge, user.id)
     except ValueError as err:
-        raise HTTPException(HTTP_422_UNPROCESSABLE_CONTENT, str(err)) from None
+        raise invalid_input(err) from None
 
 
 @router.get('/{id}')
@@ -85,7 +81,7 @@ async def update_charge_by_id(
     try:
         new_charge = await ChargeCrudOp.update_by_id(db, id, charge, user.id)
     except ValueError as err:
-        raise HTTPException(HTTP_422_UNPROCESSABLE_CONTENT, str(err)) from None
+        raise invalid_input(err) from None
     if not new_charge:
         raise HTTPException(404, 'Not found')
     return new_charge

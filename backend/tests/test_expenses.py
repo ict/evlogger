@@ -121,9 +121,9 @@ def test_non_positive_amount_is_422(test_app, headers, car, amount):
 
 
 @pytest.mark.parametrize('car_id', ['not-an-id', '64b7f0c2a1b2c3d4e5f60718'])
-def test_unknown_car_is_400(test_app, headers, car_id):
+def test_unknown_car_is_422(test_app, headers, car_id):
     response = test_app.post('/expense', headers=headers, json=expense_payload(car_id))
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class TestOwnerIsolation:
@@ -158,13 +158,13 @@ class TestOwnerIsolation:
 
     def test_cannot_create_on_foreign_car(self, test_app, car, other_headers):
         response = test_app.post('/expense', headers=other_headers, json=expense_payload(car['id']))
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def test_cannot_move_expense_to_foreign_car(self, test_app, headers, car, other_headers):
         other_car = create_car(test_app, other_headers)
         expense = create_expense(test_app, headers, car['id'])
         response = test_app.put(f'/expense/{expense["id"]}', headers=headers, json=expense_payload(other_car['id']))
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class TestListFilters:

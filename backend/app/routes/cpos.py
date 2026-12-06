@@ -1,20 +1,16 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from fastapi.exceptions import HTTPException
 from starlette.status import HTTP_204_NO_CONTENT
 
-from app.core.db import AsyncIOMotorClient, get_database
+from app.core.db import AsyncIOMotorClient
 from app.models.charging import CPO, CPOInDb
 from app.models.users import UserInDb
-from app.operations.charging import delete_or_archive_cpo
-from app.operations.crud_base import CPOCrud
-from app.util.auth import get_current_active_user
+from app.operations.cpos import CPOCrud, delete_or_archive_cpo
+from app.routes.deps import DBDepend, UserDepends
 
 router = APIRouter()
-
-DBDepend = Depends(get_database)
-UserDepends = Depends(get_current_active_user)
 
 
 @router.get('/')
@@ -36,10 +32,10 @@ async def create_cpo(cpo: CPO, db: AsyncIOMotorClient = DBDepend, user: UserInDb
 
 @router.get('/{id}')
 async def get_cpo_by_id(id: str, db: AsyncIOMotorClient = DBDepend, user: UserInDb = UserDepends) -> CPOInDb:
-    car = await CPOCrud.get_by_id(db, id, user.id)
-    if not car:
+    cpo = await CPOCrud.get_by_id(db, id, user.id)
+    if not cpo:
         raise HTTPException(404, 'Not found')
-    return car
+    return cpo
 
 
 @router.delete('/{id}', status_code=HTTP_204_NO_CONTENT)
@@ -54,7 +50,7 @@ async def delete_cpo_by_id(id: str, db: AsyncIOMotorClient = DBDepend, user: Use
 async def update_cpo_by_id(
     id: str, cpo: CPO, db: AsyncIOMotorClient = DBDepend, user: UserInDb = UserDepends
 ) -> CPOInDb:
-    new_car = await CPOCrud.update_by_id(db, id, cpo, user.id)
-    if not new_car:
+    new_cpo = await CPOCrud.update_by_id(db, id, cpo, user.id)
+    if not new_cpo:
         raise HTTPException(404, 'Not found')
-    return new_car
+    return new_cpo

@@ -128,26 +128,26 @@ class TestRetiring:
         assert response.status_code == status.HTTP_200_OK
         assert response.json()['retired'] is False
 
-    def test_sale_date_before_purchase_date_is_400(self, test_app, headers, car):
+    def test_sale_date_before_purchase_date_is_422(self, test_app, headers, car):
         response = put_car(test_app, headers, car, sale_date='2022-04-30')
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def test_sale_date_on_purchase_date_is_allowed(self, test_app, headers, car):
         response = put_car(test_app, headers, car, sale_date=PURCHASE['purchase_date'])
         assert response.status_code == status.HTTP_200_OK
 
-    def test_sale_date_before_purchase_date_on_create_is_400(self, test_app, headers):
+    def test_sale_date_before_purchase_date_on_create_is_422(self, test_app, headers):
         response = test_app.post(
             '/car',
             headers=headers,
             json={'name': 'Bad', 'battery_capacity': 50, 'purchase_date': '2024-01-02', 'sale_date': '2024-01-01'},
         )
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
-    def test_sale_odometer_below_latest_charge_is_400(self, test_app, headers, car, cpo):
+    def test_sale_odometer_below_latest_charge_is_422(self, test_app, headers, car, cpo):
         add_charge(test_app, headers, car, cpo, '2024-03-01T12:00:00Z', 5000)
         response = put_car(test_app, headers, car, sale_date='2024-06-30', sale_odometer=4999)
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def test_sale_odometer_equal_to_latest_charge_is_allowed(self, test_app, headers, car, cpo):
         add_charge(test_app, headers, car, cpo, '2024-03-01T12:00:00Z', 5000)
@@ -172,14 +172,14 @@ class TestRetiring:
         [{'sale_price': 100}, {'sale_odometer': 100}, {'sale_price': 100, 'sale_odometer': 100}],
         ids=['price-only', 'odometer-only', 'price-and-odometer'],
     )
-    def test_sale_fields_without_sale_date_is_400(self, test_app, headers, car, changes):
+    def test_sale_fields_without_sale_date_is_422(self, test_app, headers, car, changes):
         response = put_car(test_app, headers, car, **changes)
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert 'sale_date' in response.json()['detail']
 
-    def test_sale_fields_without_sale_date_on_create_is_400(self, test_app, headers):
+    def test_sale_fields_without_sale_date_on_create_is_422(self, test_app, headers):
         response = test_app.post('/car', headers=headers, json={'name': 'Bad', 'battery_capacity': 50, 'sale_price': 1})
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def test_failed_retire_leaves_car_untouched(self, test_app, headers, car):
         put_car(test_app, headers, car, sale_date='2022-04-30')
@@ -220,7 +220,7 @@ class TestRetiredCarIsFrozen:
 
     def test_expense_after_sale_date_is_rejected(self, test_app, headers, retired_car):
         response = add_expense(test_app, headers, retired_car, '2024-07-01T00:00:00Z')
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert 'car was retired on 2024-06-30' in response.json()['detail']
 
     @pytest.mark.parametrize('date', ['2024-03-15T12:00:00Z', '2024-06-30T23:59:00Z'])
@@ -234,7 +234,7 @@ class TestRetiredCarIsFrozen:
             headers=headers,
             json={'date': '2024-08-01T12:00:00Z', 'car_id': retired_car['id'], 'category': 'tax', 'amount': 1},
         )
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def test_moving_charge_after_sale_date_is_rejected(self, test_app, headers, retired_car):
         charge = test_app.get('/charge', headers=headers, params={'car_id': retired_car['id']}).json()[0]

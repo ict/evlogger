@@ -12,11 +12,11 @@ EVLogger is a self-hosted EV charge and cost-of-ownership tracker split into two
 
 ### Backend layering
 
-`routes/` (HTTP) → `operations/` (business logic + DB access) → `models/` (Pydantic). [backend/app/operations/crud_base.py](backend/app/operations/crud_base.py) provides a generic `CRUDBase[InCls, DbCls]` with built-in `owner_id` filtering — every list/get/update/delete passes the current user's id so users only ever see their own rows. Use this base for any new collection rather than hand-rolling Mongo queries.
+`routes/` (HTTP) → `operations/` (business logic + DB access) → `models/` (Pydantic). [backend/app/operations/crud_base.py](backend/app/operations/crud_base.py) provides a generic `CRUDBase[InCls, DbCls]` with built-in `owner_id` filtering — every list/get/update/delete passes the current user's id so users only ever see their own rows. Use this base for any new collection rather than hand-rolling Mongo queries. Subclasses override `validate()` (runs on create and update, `item_id` is None on create) for business rules and `merge()` for update semantics (default: only sent fields change; charges replace the whole document). Business-rule `ValueError`s map to HTTP 422 via `invalid_input` in `app/routes/deps.py`.
 
 A custom `DecimalCodec` is registered on every collection: pass `Decimal` in/out, BSON stores `Decimal128`. **Money and energy are integers in 1/100 units** (e.g. `2500` = 25.00 kWh, `44` = €0.44) — do not switch to floats. `price_per_kwh` on charges is computed server-side from `price_total / kwh_charged`.
 
-Charge writes go through `_check_plausible` ([backend/app/operations/charging.py](backend/app/operations/charging.py)) which validates `car_id`/`cpo_id` ownership, denormalizes `car_name`/`cpo_name` onto the charge, and fills `price_total` from the CPO's `default_price` if omitted. Odometer values must be non-decreasing across a car's charge history.
+Charge writes go through `ChargeCrud.validate` ([backend/app/operations/charging.py](backend/app/operations/charging.py)) which validates `car_id`/`cpo_id` ownership, denormalizes `car_name`/`cpo_name` onto the charge, and fills `price_total` from the CPO's `default_price` if omitted. Odometer values must be non-decreasing across a car's charge history.
 
 ### Frontend conventions
 

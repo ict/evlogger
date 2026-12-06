@@ -8,11 +8,9 @@ from typing import BinaryIO
 import bson
 import chardet
 import dateparser
-from bson.errors import InvalidId
 from pydantic import ValidationError
 
-import app.core
-from app.core.config import COLLECTION_CARS, COLLECTION_CHARGES, COLLECTION_CPOS
+from app.core.config import COLLECTION_CARS, COLLECTION_CHARGES
 from app.core.db import AsyncIOMotorClient
 from app.models.charging import (
     CPO,
@@ -23,101 +21,97 @@ from app.models.charging import (
     ChargeStatsBucket,
     ChargeSubmission,
 )
-from app.operations.cars import get_owned_car
-from app.operations.crud_base import CPOCrud, CRUDBase, dump_for_db, get_collection
+from app.operations.cars import CarCRUD
+from app.operations.cpos import CPOCrud, set_cpo_archived
+from app.operations.crud_base import CRUDBase, date_range_filter, get_collection
 from app.util.timeparse import timeparse
 
+_NOT_A_NUMBER = re.compile(r'[^\d.]')
 
-async def _check_plausible(
-    db: AsyncIOMotorClient, item: ChargeSubmission, owner_id: str, *, is_new: bool = True, item_id: str | None = None
-) -> None:
-    """
-    Check the "foreign keys" of the entity and fills optional (denormalized) fields
-    """
-    car = await get_owned_car(db, item.car_id, owner_id, entry_date=item.date)
-    car_id = car['_id']
-    item.car_name = car.get('name', '')
 
+def _parse_csv_amount(value: str, field: str) -> int:
+    """
+    Parse a CSV number into 1/100 units. Accepts a decimal comma; values below 100 are taken as whole
+    units (kWh, €) and scaled, larger ones as already being in 1/100 units. Raises ValueError with a message.
+    """
+    if ',' in value:
+        # Replace comma with dot for decimal numbers on best efforts
+        if value.count('.') != 0 or value.count(',') != 1:
+            msg = f'{field} contains dot and comma: {value}'
+            raise ValueError(msg)
+        value = value.replace(',', '.')
     try:
-        cpo_id = bson.ObjectId(item.cpo_id)
-    except (TypeError, InvalidId):
-        msg = f"cpo_id '{item.cpo_id}' invalid"
+        number = float(_NOT_A_NUMBER.sub('', value))
+    except ValueError:
+        msg = f'invalid {field} value: {value}'
         raise ValueError(msg) from None
-    cpo = await get_collection(db, COLLECTION_CPOS).find_one({'_id': cpo_id})
-    if not cpo:
-        msg = f"cpo_id '{item.cpo_id}' is invalid"
-        raise ValueError(msg) from None
-    if cpo.get('owner_id', None) != owner_id:
-        msg = f"cpo_id '{item.cpo_id}' is invalid"
-        raise ValueError(msg) from None
-    item.cpo_name = cpo.get('name', '')
-
-    if is_new:
-        if item.price_total is None:
-            item.price_total = round((item.kwh_charged / 100) * cpo.get('default_price', 0))
-        if item.car_odometer is None:
-            item.car_odometer = car.get('odometer', 0) + item.car_km_driven
-
-    # Check if the odometer value and price is plausible when editing a charge
-    else:
-        if not item.car_odometer:
-            msg = 'car_odometer is required when editing a charge'
-            raise ValueError(msg)
-        if item.price_total is None:
-            msg = 'price_total is required when editing a charge'
-            raise ValueError(msg)
-
-    # Find the previous charge before this one and the next one, if they exist.
-    # Exclude the charge being edited (item_id) so a date submitted with lower
-    # sub-second precision than what's stored in MongoDB doesn't cause the charge
-    # to match itself as its own neighbour.
-    id_exclusion = {'_id': {'$ne': bson.ObjectId(item_id)}} if item_id else {}
-    prev_charge = await get_collection(db, COLLECTION_CHARGES).find_one(
-        {'car_id': item.car_id, 'date': {'$lt': item.date}, **id_exclusion}, sort=[('date', -1)], limit=1
-    )
-    next_charge = await get_collection(db, COLLECTION_CHARGES).find_one(
-        {'car_id': item.car_id, 'date': {'$gt': item.date}, **id_exclusion}, sort=[('date', 1)], limit=1
-    )
-    if prev_charge:
-        prev_odo = prev_charge.get('car_odometer', 0)
-        if prev_odo > item.car_odometer:
-            msg = f'car_odometer must be greater than the previous charge ({prev_odo})'
-            raise ValueError(msg)
-
-    if next_charge:
-        next_odo = next_charge.get('car_odometer', 1_000_000)
-        if next_odo < item.car_odometer:
-            msg = f'car_odometer must be less than the next charge ({next_odo})'
-            raise ValueError(msg)
-
-    else:
-        # This is the newest charge, update the car's global odometer
-        await get_collection(db, COLLECTION_CARS).update_one({'_id': car_id}, {'$set': {'odometer': item.car_odometer}})
-
-
-async def delete_or_archive_cpo(db: AsyncIOMotorClient, cpo_id: str, owner_id: str) -> bool:
-    """Delete a CPO, or archive it if charges reference it. Returns False if it does not exist for this owner."""
-    cpo = await CPOCrud.get_by_id(db, cpo_id, owner_id)
-    if not cpo:
-        return False
-    in_use = await get_collection(db, COLLECTION_CHARGES).count_documents(
-        {'cpo_id': cpo_id, 'owner_id': owner_id}, limit=1
-    )
-    if in_use:
-        await CPOCrud.update_by_id(
-            db, cpo_id, CPO(name=cpo.name, default_price=cpo.default_price, archived=True), owner_id
-        )
-        return True
-    return await CPOCrud.delete_by_id(db, cpo_id, owner_id)
+    return int(round(number * 100, 2)) if number < 100 else int(round(number, 2))
 
 
 class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
     def __init__(self, collection_name: str):
         super().__init__(collection_name, ChargeSubmission, ChargeInDb)
 
-    async def create(self, db: AsyncIOMotorClient, item: ChargeSubmission, owner_id: str) -> ChargeInDb:
-        await _check_plausible(db, item, owner_id)  # raises on errors
-        return await super().create(db, item, owner_id)
+    async def validate(
+        self, db: AsyncIOMotorClient, item: ChargeSubmission, owner_id: str | None, item_id: str | None
+    ) -> None:
+        """
+        Check the "foreign keys" of the entity and fill optional (denormalized) fields.
+        Odometer values must be non-decreasing across the car's charges; the newest charge updates the car.
+        """
+        car = await CarCRUD.get_owned(db, item.car_id, owner_id, entry_date=item.date)
+        item.car_name = car.name
+
+        cpo = await CPOCrud.get_by_id(db, item.cpo_id, owner_id)
+        if not cpo:
+            msg = f"cpo_id '{item.cpo_id}' is invalid"
+            raise ValueError(msg)
+        item.cpo_name = cpo.name
+
+        if item_id is None:
+            if item.price_total is None:
+                item.price_total = round((item.kwh_charged / 100) * cpo.default_price)
+            if item.car_odometer is None:
+                item.car_odometer = car.odometer + item.car_km_driven
+        else:
+            if not item.car_odometer:
+                msg = 'car_odometer is required when editing a charge'
+                raise ValueError(msg)
+            if item.price_total is None:
+                msg = 'price_total is required when editing a charge'
+                raise ValueError(msg)
+
+        # Find the previous charge before this one and the next one, if they exist.
+        # Exclude the charge being edited (item_id) so a date submitted with lower
+        # sub-second precision than what's stored in MongoDB doesn't cause the charge
+        # to match itself as its own neighbour.
+        charges = get_collection(db, self.collection)
+        id_exclusion = {'_id': {'$ne': bson.ObjectId(item_id)}} if item_id else {}
+        prev_charge = await charges.find_one(
+            {'car_id': item.car_id, 'date': {'$lt': item.date}, **id_exclusion}, sort=[('date', -1)]
+        )
+        next_charge = await charges.find_one(
+            {'car_id': item.car_id, 'date': {'$gt': item.date}, **id_exclusion}, sort=[('date', 1)]
+        )
+        if prev_charge:
+            prev_odo = prev_charge.get('car_odometer', 0)
+            if prev_odo > item.car_odometer:
+                msg = f'car_odometer must be greater than the previous charge ({prev_odo})'
+                raise ValueError(msg)
+        if next_charge:
+            next_odo = next_charge.get('car_odometer', 1_000_000)
+            if next_odo < item.car_odometer:
+                msg = f'car_odometer must be less than the next charge ({next_odo})'
+                raise ValueError(msg)
+        else:
+            # This is the newest charge, update the car's global odometer
+            await get_collection(db, COLLECTION_CARS).update_one(
+                {'_id': bson.ObjectId(car.id)}, {'$set': {'odometer': item.car_odometer}}
+            )
+
+    def merge(self, old_item: ChargeInDb, new_item: ChargeSubmission) -> ChargeSubmission:
+        # Full replace (unlike cars/expenses): the UI omits cleared optional fields such as car_soc_after
+        return ChargeSubmission(**{**old_item.model_dump(), **new_item.model_dump()})
 
     async def list(
         self,
@@ -130,13 +124,7 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
         to_date: datetime | None = None,
         car_id: str | None = None,
     ) -> list[ChargeInDb]:
-        filters = {}
-        if car_id is not None:
-            filters['car_id'] = car_id
-        if owner_id is not None:
-            filters['owner_id'] = owner_id
         if timespan:
-            filters['date'] = {}
             if to_date or from_date:
                 msg = 'to_date and from_date cannot be used alongside timespan'
                 raise ValueError(msg)
@@ -148,26 +136,14 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
                 msg = f"Cannot parse timespan value '{timespan}'"
                 raise ValueError(msg)
             try:
-                date_start = datetime.now(UTC) - timedelta(seconds=timespan_seconds)
+                from_date = datetime.now(UTC) - timedelta(seconds=timespan_seconds)
             except OverflowError:
                 msg = f"Timespan value '{timespan}' is out of range"
                 raise ValueError(msg) from None
-            filters['date']['$gte'] = date_start
-        if from_date:
-            if filters.get('date') is None:
-                filters['date'] = {}
-            filters['date']['$gte'] = from_date
-        if to_date:
-            if filters.get('date') is None:
-                filters['date'] = {}
-            filters['date']['$lte'] = to_date
-        sort = [('date', -1)]
-        entries = get_collection(db, self.collection).find(filters, limit=limit, skip=offset, sort=sort)
-        results: list[ChargeInDb] = []
-        async for entry in entries:
-            entry['id'] = str(entry['_id'])
-            results.append(ChargeInDb(**entry))
-        return results
+        filters = date_range_filter(from_date, to_date)
+        if car_id is not None:
+            filters['car_id'] = car_id
+        return await super().list(db, limit, offset, owner_id, filters, sort=[('date', -1)])
 
     async def stats(
         self,
@@ -182,15 +158,9 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
         Date bounds are inclusive on both ends, like in `list`. A missing price_total counts as 0 cost
         (same as the frontend, see frontend/src/costs.js) and is reported in `charges_without_price`.
         """
-        match: dict = {'owner_id': owner_id}
+        match: dict = {'owner_id': owner_id, **date_range_filter(from_date, to_date)}
         if car_id is not None:
             match['car_id'] = car_id
-        if from_date or to_date:
-            match['date'] = {}
-            if from_date:
-                match['date']['$gte'] = from_date
-            if to_date:
-                match['date']['$lte'] = to_date
         pipeline = [
             {'$match': match},
             {'$sort': {'date': 1}},
@@ -228,26 +198,6 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
         )
         return ChargeStats(from_date=from_date, to_date=to_date, total=total, per_car=per_car)
 
-    async def update_by_id(
-        self, db: AsyncIOMotorClient, by_id: str, new_item: ChargeSubmission, owner_id: str | None = None
-    ) -> ChargeInDb | None:
-        # Full replace (unlike cars/expenses): the UI omits cleared optional fields such as car_soc_after
-        update_data = new_item.model_dump()
-        old_item = await self.get_by_id(db, by_id)
-        if not old_item:
-            return None
-        if not owner_id or old_item.owner_id != owner_id:
-            return None
-        item_data = old_item.model_dump()
-        item_data.update(update_data)
-        check_item = ChargeSubmission(**item_data)
-        await _check_plausible(db, check_item, owner_id, is_new=False, item_id=by_id)
-        # Store the same fields as create: no computed price_per_kwh, no input-only car_km_driven
-        await get_collection(db, self.collection).update_one(
-            {'_id': bson.ObjectId(by_id)}, {'$set': dump_for_db(check_item)}
-        )
-        return await self.get_by_id(db, by_id)
-
     async def csv_import(
         self, db: AsyncIOMotorClient, car: CarInDb, owner_id: str, csv_handle: BinaryIO, delim: str
     ) -> tuple[str, str]:
@@ -274,7 +224,6 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
         seen_dates = set()
         errors = False
         line: dict
-        no_number = re.compile(r'[^\d.]')
 
         for line in reader:
             entry_no += 1
@@ -282,53 +231,19 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
                 logs.append(f'Aborted: CSV exceeds maximum of {max_csv_rows} rows')
                 errors = True
                 break
-            charged_str = line.get('kwh_charged', '')
-            if ',' in charged_str:
-                # Replace comma with dot for decimal numbers on best efforts
-                if charged_str.count('.') != 0 or charged_str.count(',') != 1:
-                    logs.append(f'Line {entry_no}: kwh_charged contains dot and comma: {charged_str}')
-                    errors = True
-                    continue
-                charged_str = charged_str.replace(',', '.')
             try:
-                charged = float(no_number.sub('', charged_str))
-            except ValueError:
-                logs.append(f'Line {entry_no}: invalid kwh_charged value: {charged_str}')
+                charged = _parse_csv_amount(line.get('kwh_charged', ''), 'kwh_charged')
+                price_str = line.get('price_total')
+                price = _parse_csv_amount(price_str, 'price_total') if price_str is not None else None
+            except ValueError as err:
+                logs.append(f'Line {entry_no}: {err}')
                 errors = True
                 continue
-            if charged < 100:
-                # Assume number is in kWh with decimal places
-                charged = int(round(charged * 100, 2))
-            else:
-                charged = int(round(charged, 2))
             if charged <= 0:
-                logs.append(f'Line {entry_no}: kwh_charged must be greater than zero: {charged_str}')
+                logs.append(f'Line {entry_no}: kwh_charged must be greater than zero: {line["kwh_charged"]}')
                 errors = True
                 continue
             line['kwh_charged'] = charged
-
-            price_str = line.get('price_total')
-            if price_str and ',' in price_str:
-                # Replace comma with dot for decimal numbers on best efforts
-                if price_str.count('.') != 0 or price_str.count(',') != 1:
-                    logs.append(f'Line {entry_no}: price_total contains dot and comma: {price_str}')
-                    errors = True
-                    continue
-                price_str = price_str.replace(',', '.')
-            if price_str is not None:
-                try:
-                    price = float(no_number.sub('', price_str))
-                except ValueError:
-                    logs.append(f'Line {entry_no}: invalid price_total value: {price_str}')
-                    errors = True
-                    continue
-                if price < 100:
-                    # Assume number is not yet in cents
-                    price = int(round(price * 100, 2))
-                else:
-                    price = int(round(price, 2))
-            else:
-                price = None
             line['price_total'] = price
 
             if 'cpo_id' not in line:
@@ -341,9 +256,7 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
                 cpo = await CPOCrud.get_by_property(db, 'name', cpo_name, owner_id)
                 if cpo and cpo.archived:
                     logs.append(f'Line {entry_no}: Restoring archived CPO "{cpo_name}"')
-                    cpo = await CPOCrud.update_by_id(
-                        db, cpo.id, CPO(name=cpo.name, default_price=cpo.default_price, archived=False), owner_id
-                    )
+                    cpo = await set_cpo_archived(db, cpo, False)
                 if not cpo:
                     logs.append(f'Line {entry_no}: Creating new CPO for "{cpo_name}"')
                     # infer default price from entry
@@ -384,4 +297,4 @@ class ChargeCrud(CRUDBase[ChargeSubmission, ChargeInDb]):
         return status, '\n'.join(logs)
 
 
-ChargeCrudOp = ChargeCrud(app.core.config.COLLECTION_CHARGES)
+ChargeCrudOp = ChargeCrud(COLLECTION_CHARGES)

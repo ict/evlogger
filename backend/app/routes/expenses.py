@@ -1,20 +1,17 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from fastapi.exceptions import HTTPException
-from starlette.status import HTTP_201_CREATED, HTTP_204_NO_CONTENT, HTTP_400_BAD_REQUEST
+from starlette.status import HTTP_201_CREATED, HTTP_204_NO_CONTENT
 
-from app.core.db import AsyncIOMotorClient, get_database
+from app.core.db import AsyncIOMotorClient
 from app.models.expenses import Expense, ExpenseCategory, ExpenseInDb, ExpenseKind
 from app.models.users import UserInDb
 from app.operations.expenses import ExpenseCrudOp
-from app.util.auth import get_current_active_user
+from app.routes.deps import DBDepend, UserDepends, invalid_input
 
 router = APIRouter()
-
-DBDepend = Depends(get_database)
-UserDepends = Depends(get_current_active_user)
 
 
 @router.get('/')
@@ -39,7 +36,7 @@ async def create_expense(
     try:
         return await ExpenseCrudOp.create(db, expense, user.id)
     except ValueError as err:
-        raise HTTPException(HTTP_400_BAD_REQUEST, str(err)) from None
+        raise invalid_input(err) from None
 
 
 @router.get('/{id}')
@@ -64,7 +61,7 @@ async def update_expense_by_id(
     try:
         new_expense = await ExpenseCrudOp.update_by_id(db, id, expense, user.id)
     except ValueError as err:
-        raise HTTPException(HTTP_400_BAD_REQUEST, str(err)) from None
+        raise invalid_input(err) from None
     if not new_expense:
         raise HTTPException(404, 'Not found')
     return new_expense

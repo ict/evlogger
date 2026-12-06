@@ -192,7 +192,8 @@ def test_input_validation_bounds_and_dos_guards(test_app):
 
     # Huge timespan returns 406, not 500
     assert (
-        test_app.get('/charge/?timespan=999999999999y', headers=headers).status_code == status.HTTP_406_NOT_ACCEPTABLE
+        test_app.get('/charge/?timespan=999999999999y', headers=headers).status_code
+        == status.HTTP_422_UNPROCESSABLE_CONTENT
     )
 
     # CSV import rejects multi-char delimiter and >5 MiB files

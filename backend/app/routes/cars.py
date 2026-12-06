@@ -1,19 +1,16 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from fastapi.exceptions import HTTPException
-from starlette.status import HTTP_201_CREATED, HTTP_204_NO_CONTENT, HTTP_400_BAD_REQUEST
+from starlette.status import HTTP_201_CREATED, HTTP_204_NO_CONTENT
 
-from app.core.db import AsyncIOMotorClient, get_database
+from app.core.db import AsyncIOMotorClient
 from app.models.charging import Car, CarInDb
 from app.models.users import UserInDb
 from app.operations.cars import CarCRUD
-from app.util.auth import get_current_active_user
+from app.routes.deps import DBDepend, UserDepends, invalid_input
 
 router = APIRouter()
-
-DBDepend = Depends(get_database)
-UserDepends = Depends(get_current_active_user)
 
 
 @router.get('/')
@@ -23,21 +20,21 @@ async def list_cars(
     db: AsyncIOMotorClient = DBDepend,
     user: UserInDb = UserDepends,
 ) -> list[CarInDb]:
-    cars = await CarCRUD.list(db, limit, offset, str(user.id))
+    cars = await CarCRUD.list(db, limit, offset, user.id)
     return cars
 
 
 @router.post('/', status_code=HTTP_201_CREATED)
 async def create_car(car: Car, db: AsyncIOMotorClient = DBDepend, user: UserInDb = UserDepends) -> CarInDb:
     try:
-        return await CarCRUD.create(db, car, str(user.id))
+        return await CarCRUD.create(db, car, user.id)
     except ValueError as err:
-        raise HTTPException(HTTP_400_BAD_REQUEST, str(err)) from None
+        raise invalid_input(err) from None
 
 
 @router.get('/{id}')
 async def get_car_by_id(id: str, db: AsyncIOMotorClient = DBDepend, user: UserInDb = UserDepends) -> CarInDb:
-    car = await CarCRUD.get_by_id(db, id, str(user.id))
+    car = await CarCRUD.get_by_id(db, id, user.id)
     if not car:
         raise HTTPException(404, 'Not found')
     return car
@@ -45,7 +42,7 @@ async def get_car_by_id(id: str, db: AsyncIOMotorClient = DBDepend, user: UserIn
 
 @router.delete('/{id}', status_code=HTTP_204_NO_CONTENT)
 async def delete_car_by_id(id: str, db: AsyncIOMotorClient = DBDepend, user: UserInDb = UserDepends):
-    success = await CarCRUD.delete_by_id(db, id, str(user.id))
+    success = await CarCRUD.delete_by_id(db, id, user.id)
     if not success:
         raise HTTPException(404, 'Not found')
 
@@ -57,7 +54,7 @@ async def update_car_by_id(
     try:
         new_car = await CarCRUD.update_by_id(db, id, car, user.id)
     except ValueError as err:
-        raise HTTPException(HTTP_400_BAD_REQUEST, str(err)) from None
+        raise invalid_input(err) from None
     if not new_car:
         raise HTTPException(404, 'Not found')
     return new_car

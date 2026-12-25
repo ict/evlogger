@@ -48,12 +48,13 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
         <div className="section-actions">
           <input className="input-sm section-search" placeholder={t('Search CPO, note…')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
           <button
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm btn-add"
             disabled={retired}
             style={retired ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
-            title={retired ? t('Car retired on {date}', { date: fmtDay(car.sale_date) }) : undefined}
+            aria-label={t('Add charge')}
+            title={retired ? t('Car retired on {date}', { date: fmtDay(car.sale_date) }) : t('Add charge')}
             onClick={() => { setEditCharge(null); setShowModal(true); }}
-          >+ {t('Add charge')}</button>
+          >+<span className="btn-label"> {t('Add charge')}</span></button>
         </div>
       </div>
 

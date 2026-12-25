@@ -61,7 +61,7 @@ export default function CposView({ api, cpos, loading, reload, toast }) {
     <div style={{ maxWidth: 800, margin: '0 auto' }}>
       <div className="section-header">
         <div className="section-title">{t('Charge Point Operators')}</div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="section-actions">
           {picked.length > 0 && (
             <>
               <span className="muted" style={{ fontSize: 13 }}>{t('{n} selected', { n: picked.length })}</span>

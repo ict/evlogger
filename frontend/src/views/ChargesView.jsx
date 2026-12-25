@@ -45,8 +45,8 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
     <div style={{ maxWidth: 1200, margin: '0 auto' }}>
       <div className="section-header">
         <div className="section-title">{t('Charges')}</div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <input className="input-sm" placeholder={t('Search CPO, note…')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} style={{ width: 180 }} />
+        <div className="section-actions">
+          <input className="input-sm section-search" placeholder={t('Search CPO, note…')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
           <button
             className="btn btn-primary btn-sm"
             disabled={retired}

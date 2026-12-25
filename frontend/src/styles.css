@@ -295,7 +295,8 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
   .section-actions { flex: 1 1 0; min-width: min(100%, 200px); }
   .section-search { flex: 1 1 120px; width: auto; }
   /* add buttons shrink to a bare "+" so title, search and button share one row */
-  .btn-add { flex-shrink: 0; justify-content: center; min-width: 34px; font-size: 18px; line-height: 1; padding: 5px 10px; }
+  .btn-add { flex-shrink: 0; justify-content: center; width: 36px; height: 32px; padding: 0; }
+  .btn-add svg { width: 16px; height: 16px; }
   .btn-add .btn-label { display: none; }
   .topbar-tabs { display: none; }
   .topbar .car-switcher { display: none; }

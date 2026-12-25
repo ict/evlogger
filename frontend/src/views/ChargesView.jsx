@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import Spinner from '../components/Spinner.jsx';
 import Badge from '../components/Badge.jsx';
+import { PlusIcon } from '../components/icons.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ChargeModal from '../modals/ChargeModal.jsx';
 import { fmtKwh, fmtEur, fmtDate, fmtDay, fmtInt } from '../format.js';
@@ -54,7 +55,7 @@ export default function ChargesView({ api, charges, loading, reload, cars, cpos,
             aria-label={t('Add charge')}
             title={retired ? t('Car retired on {date}', { date: fmtDay(car.sale_date) }) : t('Add charge')}
             onClick={() => { setEditCharge(null); setShowModal(true); }}
-          >+<span className="btn-label"> {t('Add charge')}</span></button>
+          ><PlusIcon size={14} strokeWidth={2.5} /><span className="btn-label">{t('Add charge')}</span></button>
         </div>
       </div>
 
